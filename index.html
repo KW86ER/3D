@@ -3,26 +3,38 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Door router template maker</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font:15px/1.4 system-ui,sans-serif;background:#e9edee;color:#17252b}
-header{padding:12px 20px;background:#1d3a47;color:#fff;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px}
-header p{margin:2px 0 0}
-h1{margin:0;font-size:20px}
-main{display:grid;grid-template-columns:300px 1fr 1fr;gap:16px;padding:16px}
-section{background:#fff;padding:14px;border:1px solid #c5ced2}
-label{display:flex;justify-content:space-between;gap:8px;margin:6px 0}input,select{width:100px;padding:4px}input[type=checkbox]{width:20px}input:disabled{opacity:.4}
-button{width:100%;padding:10px;margin-top:8px;background:#b8431f;color:#fff;border:0;font-weight:600;cursor:pointer}
-button:disabled{opacity:.4;cursor:default}#msg{white-space:pre-wrap;color:#a11}
-#view{height:520px}
-#drawing,#section{display:block;width:100%;height:auto}
+:root{color-scheme:light;--bg:#eef0f3;--panel:#fff;--ink:#0d0f14;--muted:#566074;--border:#c9d0db;--navy:#0f2447;--blue:#1d5fc4;--on:#fff;
+--line:#0d0f14;--dim:#1d5fc4;--solid:#d3ddec;--grid:#dfe5ee;--model:#aebbd0;--edge:#0f2447;--warn:#a3121f;--view1:#fff;--view2:#d8dee8}
+:root[data-theme=dark]{color-scheme:dark;--bg:#070c16;--panel:#0c1628;--ink:#eef3fb;--muted:#94a6c4;--border:#223657;--navy:#050a14;--blue:#3d84e6;--on:#fff;
+--line:#e3edff;--dim:#6db3ff;--solid:#1d3b6b;--grid:#1b2f50;--model:#2f62a8;--edge:#d6e6ff;--warn:#ff7b84;--view1:#14284b;--view2:#070c16}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:8px 16px;background:var(--navy);color:#fff;border-bottom:3px solid var(--blue)}
+h1{margin:0;font-size:15px;font-weight:600}header img{height:52px;max-width:100%;display:block}
+#theme{justify-self:end;width:auto;margin:0;padding:6px 12px;background:transparent;border:1px solid #6d82a8;color:#fff}
+main{display:grid;grid-template-columns:300px 1fr 1fr;gap:8px;padding:8px}
+section{background:var(--panel);padding:14px;border:1px solid var(--border)}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0}
+input,select{width:100px;padding:4px 6px;background:var(--panel);color:var(--ink);border:1px solid var(--border);border-radius:3px;accent-color:var(--blue)}
+input[type=checkbox]{width:18px;height:18px}input:disabled{opacity:.4}
+:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+a{color:var(--blue)}small{color:var(--muted)}
+summary{cursor:pointer;font-weight:600;margin:10px 0}h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--blue);border-bottom:1px solid var(--border);margin:16px 0 6px;padding-bottom:3px}
+button{cursor:pointer;border-radius:4px;font:600 14px/1.4 system-ui,sans-serif}button:disabled{opacity:.4;cursor:default}
+#gen,#dl,.coffee{display:block;width:100%;padding:9px;margin-top:8px;border-radius:4px;border:1px solid var(--blue);font:600 14px/1.4 system-ui,sans-serif;text-align:center}
+#gen{background:var(--blue);color:var(--on)}#dl{background:transparent;color:var(--ink)}
+.coffee{background:#fd0;border-color:#fd0;color:#000;text-decoration:none}
+#reset,#lockLen{margin:4px 0;padding:7px 12px;background:transparent;color:var(--blue);border:1px solid var(--blue)}
+#share{display:block;margin:8px auto 0;padding:2px;background:none;border:0;color:var(--muted);font-weight:400;font-size:13px;text-decoration:underline}
+#linknote,#warn{color:var(--muted);margin:4px 0;text-align:center}#msg{white-space:pre-wrap;color:var(--warn)}#msg:empty,#linknote:empty{display:none}
+.actions{position:sticky;bottom:-14px;background:var(--panel);padding:1px 0 8px}
+.notices{border-left:3px solid var(--warn);padding:0 12px;margin-bottom:12px}.notices p{margin:6px 0}.notices p[style]{color:var(--warn)!important}
+.howto{margin-top:18px;border-top:1px solid var(--border)}.howto h2{font-size:16px}.howto li{margin:6px 0}
+#view{height:520px;background:radial-gradient(circle at 50% 40%,var(--view1),var(--view2))}
+#drawing,#section{display:block;width:100%;height:auto;background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/20px 20px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/20px 20px}
+svg [stroke="#17252b"]{stroke:var(--line)}svg [fill="#17252b"],svg text{fill:var(--line)}
+svg [stroke="#b8431f"]{stroke:var(--dim)}svg [fill="#e8d3a6"]{fill:var(--solid)}
+@media(max-width:700px){header{grid-template-columns:1fr auto}header img{grid-row:1;grid-column:1/-1;justify-self:center}}
 @media(max-width:1000px){main{grid-template-columns:1fr}}
-summary{cursor:pointer;font-weight:600;margin:10px 0}h3{font-size:15px;margin:14px 0 4px}small{color:#55666e}
-#reset,#lockLen{width:auto;margin:4px 0;padding:10px 14px;border-radius:6px;background:#fd0;color:#000;font:600 15px/1.4 system-ui,sans-serif}
-.notices{border-left:4px solid #a11;padding:0 12px;margin-bottom:12px}.notices p{margin:6px 0}
-.howto{margin-top:18px;border-top:1px solid #c5ced2}.howto h2{font-size:17px}.howto li{margin:6px 0}
-#gen,#dl,.coffee{display:block;width:100%;padding:10px;margin-top:8px;border-radius:6px;font:600 15px/1.4 system-ui,sans-serif;text-align:center}
-.coffee{background:#fd0;color:#000;text-decoration:none}
-#msg:empty{display:none}
-.actions{position:sticky;bottom:-14px;background:#fff;padding:1px 0 8px}
 @media(min-width:1001px){
 body{display:flex;flex-direction:column;height:100vh;height:100dvh}
 main{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
@@ -30,22 +42,25 @@ section{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 #view{height:100%;min-height:300px;overflow:hidden}
 }
 </style>
+<script>
+try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{document.documentElement.dataset.theme='light'}
+</script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head><body>
 <header>
-  <div>
-    <h1>DARK HORSE DESIGN</h1>
-    <p>Door Machining Template Generator v0.9 Beta</p>
-  </div>
+  <h1>Door Machining Template Generator<br><small style="color:#9fb4d8">v0.9 Beta</small></h1>
+  <img src="logo.png" alt="Dark Horse Design">
+  <button type="button" id="theme">Dark mode</button>
 </header>
 <main>
 <section>
 <label>Units<select id="units"><option value="1">mm</option><option value="25.4">inches</option></select></label>
 <form id="form"></form>
-<p id="warn" role="status" style="color:#8a5300"></p><p id="info"></p>
+<p id="warn" role="status"></p><p id="info"></p>
 <div class="actions"><p id="msg" role="alert"></p>
 <button id="gen">Generate STL</button><button id="dl" disabled>Download STL</button>
-<a class="coffee" href="https://buymeacoffee.com/DarkHorseCarpentry" target="_blank" rel="noopener">&#9749; Buy me a coffee</a></div>
+<a class="coffee" href="https://buymeacoffee.com/DarkHorseCarpentry" target="_blank" rel="noopener">&#9749; Buy me a coffee</a>
+<button type="button" id="share">Copy share link</button><p id="linknote" role="status"></p></div>
 </section>
 <section><div class="notices">
 <p style="color:#a11"><b>Use a guide bushing, not a bearing bit.</b> A bearing can create enough heat to melt a plastic template.</p>

@@ -38,6 +38,13 @@ fence_bevel      = 0;
 mark_height      = 6;
 mark_depth       = 2;       // 90 degree V, so the mouth is twice this
 
+// Extra room for the door in the jamb (1/16")
+jamb_clearance   = 1.5875;
+
+// Story pole space between the door edge and the fence
+story_pole       = false;
+story_width      = 19.05;    // 3/4"
+
 // Screw holes for #8 flat head wood screws (90 degree countersink)
 face_screws      = true;
 fence_screws     = true;
@@ -66,10 +73,13 @@ half_template_height = template_length > 0
     ? template_length / 2
     : height / 2 + template_face + bit_offset;
 
-step_x = step_pos > 0 ? step_pos - back_set : width / 2 + template_face + bit_offset;
+// Fence-to-stop = door thickness + jamb clearance - print clearance (+ story pole)
+step_x = step_pos > 0 ? step_pos + jamb_clearance - 2 * tolerance - back_set : width / 2 + template_face + bit_offset;
 rabbet = !dados && rabbet_depth > 0;
+step_depth = rabbet ? rabbet_depth + tolerance : 0;
+fence_x = back_set + tolerance + (story_pole ? story_width : 0); // fence inside face
 left_x = -(step_x + (rabbet ? ledge_width : 0));
-right_x = back_set + fence_thickness + tolerance;
+right_x = fence_x + fence_thickness;
 
 template_height = half_template_height * 2;
 
@@ -126,7 +136,7 @@ module router_template() {
 
         if (rabbet)
             translate([left_x - 1, -half_template_height - 1, -1])
-                cube([-step_x - left_x + 1, template_height + 2, rabbet_depth + 1]);
+                cube([-step_x - left_x + 1, template_height + 2, step_depth + 1]);
 
         if (face_screws)
             for (y = [-screw_y, screw_y]) translate([0, y, 0]) {
@@ -142,7 +152,7 @@ module router_template() {
         translate([0, -(height / 2 + bit_offset), 0]) v_mark(180);
 
         // Far edge (under the overhang if there is one)
-        translate([left_x, 0, rabbet ? rabbet_depth : 0]) v_mark(-90);
+        translate([left_x, 0, step_depth]) v_mark(-90);
 
         // Without a fence, mark the fence-side edge too
         if (fence_depth == 0)
@@ -153,16 +163,16 @@ module router_template() {
         // Shear about the underside (z = 0): the root stays at the backset
         multmatrix([[1, 0, tan(fence_bevel), 0], [0, 1, 0, 0], [0, 0, 1, 0]])
         difference() {
-            translate([back_set + tolerance, -half_template_height, -fence_depth])
+            translate([fence_x, -half_template_height, -fence_depth])
                 cube([fence_thickness, template_height, fence_depth]);
 
-            translate([back_set + tolerance - 1, 0, -fence_depth])
+            translate([fence_x - 1, 0, -fence_depth])
                 rotate([90, 0, 90])
                     v_notch(min(v_depth, fence_depth / 2), fence_thickness + 2);
 
             if (fence_screws)
                 for (y = [-screw_y, screw_y])
-                    translate([back_set + tolerance - 1, y, -fence_depth / 2]) rotate([0, 90, 0]) {
+                    translate([fence_x - 1, y, -fence_depth / 2]) rotate([0, 90, 0]) {
                         cylinder(d = screw_diameter, h = fence_thickness + 2, $fn = 48);
                         translate([0, 0, fence_thickness + 1 - sink])
                             cylinder(d1 = screw_diameter, d2 = head_diameter + 0.02, h = sink + 0.01, $fn = 48);
