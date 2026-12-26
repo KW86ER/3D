@@ -14,10 +14,19 @@ button{width:100%;padding:10px;margin-top:8px;background:#b8431f;color:#fff;bord
 button:disabled{opacity:.4;cursor:default}#msg{white-space:pre-wrap;color:#a11}
 #view{height:520px}
 #drawing,#section{display:block;width:100%;height:auto}
-.bmc-btn svg{width:auto !important}
 @media(max-width:1000px){main{grid-template-columns:1fr}}
 summary{cursor:pointer;font-weight:600;margin:10px 0}h3{font-size:15px;margin:14px 0 4px}small{color:#55666e}
 #reset,#lockLen{width:auto;margin:4px 0;padding:3px 8px;background:none;color:#1d3a47;border:1px solid #9aa8ae;font-size:13px;font-weight:400}
+#gen,#dl,.coffee{display:block;width:100%;padding:10px;margin-top:8px;border-radius:6px;font:600 15px/1.4 system-ui,sans-serif;text-align:center}
+.coffee{background:#fd0;color:#000;text-decoration:none}
+#msg:empty{display:none}
+.actions{position:sticky;bottom:-14px;background:#fff;padding:1px 0 8px}
+@media(min-width:1001px){
+body{display:flex;flex-direction:column;height:100vh;height:100dvh}
+main{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+section{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#view{height:100%;min-height:300px;overflow:hidden}
+}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head><body>
@@ -31,9 +40,10 @@ summary{cursor:pointer;font-weight:600;margin:10px 0}h3{font-size:15px;margin:14
 <section>
 <label>Units<select id="units"><option value="1">mm</option><option value="25.4">inches</option></select></label>
 <form id="form"></form>
-<p id="warn" role="status" style="color:#8a5300"></p><p id="info"></p><p id="msg" role="alert"></p>
+<p id="warn" role="status" style="color:#8a5300"></p><p id="info"></p>
+<div class="actions"><p id="msg" role="alert"></p>
 <button id="gen">Generate STL</button><button id="dl" disabled>Download STL</button>
-<div style="text-align:center;margin-top:12px"><script type="text/javascript" src="https://cdnjs.buymeacoffee.com/1.0.0/button.prod.min.js" data-name="bmc-button" data-slug="DarkHorseCarpentry" data-color="#FFDD00" data-emoji="" data-font="Cookie" data-text="Buy me a coffee" data-outline-color="#000000" data-font-color="#000000" data-coffee-color="#ffffff"></script></div>
+<a class="coffee" href="https://buymeacoffee.com/DarkHorseCarpentry" target="_blank" rel="noopener">&#9749; Buy me a coffee</a></div>
 <p style="color:#a11"><b>Use a guide bushing, not a bearing bit.</b> A bearing can create enough heat to melt a plastic template.</p>
 <p><small><b>Use at your own risk.</b> No warranty. Check all dimensions, test on scrap and follow your router’s safety instructions; you are responsible for any injury or damage.</small></p>
 <p><small>Built with OpenSCAD (GPL, <a href="vendor/OPENSCAD-COPYING.txt">license</a>).</small></p>
