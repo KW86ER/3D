@@ -38,7 +38,7 @@ fence_bevel      = 0;
 mark_height      = 6;
 mark_depth       = 2;       // 90 degree V, so the mouth is twice this
 
-// Screw holes (90 degree countersink)
+// Screw holes for #8 flat head wood screws (90 degree countersink)
 face_screws      = true;
 fence_screws     = true;
 screw_diameter   = 4.5;

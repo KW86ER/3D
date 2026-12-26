@@ -7,7 +7,7 @@ const FIELDS = [
   ['template_thick', 'Template thickness', 19.05], ['fence_depth', 'Fence depth', 44.45], ['back_set', 'Backset (fence to mortise centre)', 76.2],
   ['bit_diameter', 'Bit diameter', 12.7], ['bush_diameter', 'Bushing diameter', 15.875],
   ['fence_bevel', 'Fence bevel (°)', 0], ['template_length', 'Template length', 0], ['template_face', 'Template border', 38.1],
-  ['tolerance', 'Clearance per side', 0.25], ['screw_diameter', 'Screw hole diameter', 4.5], ['head_diameter', 'Screw head diameter', 9],
+  ['tolerance', 'Clearance per side', 0.25],
   ['face_screws', 'Top screw holes', true], ['fence_screws', 'Fence screw holes', true], ['dados', 'Clamp slots', false],
   ['r_top_far', 'Corner A', 0], ['r_top_fence', 'Corner B (fence side)', 0], ['r_bottom_fence', 'Corner C (fence side)', 0], ['r_bottom_far', 'Corner D', 0],
   ['step_pos', 'Door thickness', 0], ['rabbet_depth', 'Stop height', 0], ['ledge_width', 'Stop overhang', 25]];
@@ -19,6 +19,7 @@ const HINTS = { template_length: 'Blank = automatic. Use the same length to reus
   step_pos: 'Leave blank for automatic size.', rabbet_depth: 'For jambs only. 0 = no stop step. Requires clamp slots off.' };
 const $ = id => document.getElementById(id);
 const p = Object.fromEntries(FIELDS.map(f => [f[0], f[2]]));
+Object.assign(p, { screw_diameter: 4.5, head_diameter: 9 }); // #8 flat head wood screw (mm)
 let unit = 1, stl = null, worker = null;
 const show = mm => +(mm / unit).toFixed(unit === 1 ? 2 : 4);
 const DEG = ['fence_bevel'];
@@ -95,14 +96,17 @@ function corners(d, f) {
     .map(([t, cx, cy]) => `<text x="${cx}" y="${cy + f / 2}" font-weight="bold">${t}</text>`).join('');
 }
 
+const span = (d, f) => [d.left - 7 * f, d.right - d.left + 10 * f + Math.abs(lean())];
+
 function section(d, f, dim) {
   // Cut through the middle of the jig; drawing y = -model z
   const { left: L, right: R } = d, T = p.template_thick, D = p.fence_depth, F = d.fence, W = d.w / 2, k = lean();
   const poly = pts => `<polygon points="${pts.map(q => q.join(',')).join(' ')}"/>`;
   const rd = d.rabbet ? p.rabbet_depth : 0;
   const farPart = d.rabbet ? [[L, -T], [-W, -T], [-W, 0], [-d.step, 0], [-d.step, -rd], [L, -rd]] : [[L, -T], [-W, -T], [-W, 0], [L, 0]];
-  const low = Math.max(D, 0), x0 = L - 7 * f, width = R - L + 10 * f + Math.abs(k);
-  $('section').setAttribute('viewBox', `${x0} ${-T - 4 * f} ${width} ${T + low + 9 * f}`);
+  const low = Math.max(D, 0), [x0, width] = span(d, f);
+  const top = Math.max(T + 4 * f, T / 2 + 10 * f), bottom = Math.max(low + 5 * f, low / 2 + 9 * f); // room for rotated labels
+  $('section').setAttribute('viewBox', `${x0} ${-top} ${width} ${top + bottom}`);
   $('section').innerHTML = `<g fill="#e8d3a6" stroke="#17252b" stroke-width="${f / 8}">
     ${poly(farPart)}${poly([[W, -T], [R, -T], [R, 0], [W, 0]])}
     ${D ? poly([[F, 0], [R, 0], [R - k, D], [F - k, D]]) : ''}
@@ -125,7 +129,8 @@ function draw(d) {
       <text x="${x}" y="${y - f / 3}" ${vertical ? `transform="rotate(-90 ${x} ${y})"` : ''}>${label} ${show(Math.hypot(x2 - x1, y2 - y1))}</text>`;
   };
   const slot = H - 19.05;
-  $('drawing').setAttribute('viewBox', `${L - 5 * f} ${-H - 5 * f} ${R - L + 8 * f} ${2 * H + 11 * f}`);
+  const [x0, width] = span(d, f);
+  $('drawing').setAttribute('viewBox', `${x0} ${-H - 5 * f} ${width} ${2 * H + 11 * f}`);
   $('drawing').innerHTML = `<defs><marker id="a" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="6" markerHeight="6"><path d="M4 0V8M1 4H7" stroke="#b8431f"/></marker></defs>
     <g fill="none" stroke="#17252b" stroke-width="${f / 8}" vector-effect="non-scaling-stroke">
     ${rect(L, -H, R - L, 2 * H)}<path d="${windowPath(d)}"/>
