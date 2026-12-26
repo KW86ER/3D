@@ -17,8 +17,23 @@ summary{cursor:pointer;font-weight:600;margin:10px 0}h3{font-size:15px;margin:14
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head><body>
-<header><h1>DARK HORSE DESIGN</h1><p>Door Machining Template Generator v0.9 Beta</p><script type="text/javascript" src="https://cdnjs.buymeacoffee.com/1.0.0/button.prod.min.js" data-name="bmc-button" data-slug="DarkHorseCarpentry" data-color="#FFDD00" data-emoji=""  data-font="Cookie" data-text="Buy me a coffee" data-outline-color="#000000" data-font-color="#000000" data-coffee-color="#ffffff" ></script></header>
-<main>
+<style>
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap; /* Prevents overlapping on small mobile screens */
+    gap: 16px;
+  }
+</style>
+
+<header>
+  <div>
+    <h1>DARK HORSE DESIGN</h1>
+    <p>Door Machining Template Generator v0.9 Beta</p>
+  </div>
+  <script type="text/javascript" src="https://cdnjs.buymeacoffee.com/1.0.0/button.prod.min.js" data-name="bmc-button" data-slug="DarkHorseCarpentry" data-color="#FFDD00" data-emoji="" data-font="Cookie" data-text="Buy me a coffee" data-outline-color="#000000" data-font-color="#000000" data-coffee-color="#ffffff"></script>
+</header>
 <section>
 <label>Units<select id="units"><option value="1">mm</option><option value="25.4">inches</option></select></label>
 <form id="form"></form>
