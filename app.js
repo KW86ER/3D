@@ -6,11 +6,12 @@ const FIELDS = [
   ['width', 'Mortise width', 76.2], ['height', 'Mortise length', 152.4], ['inside_radius', 'Mortise corner radius', 15.875],
   ['template_thick', 'Template thickness', 19.05], ['fence_depth', 'Fence depth', 44.45], ['back_set', 'Backset (fence to mortise centre)', 76.2],
   ['bit_diameter', 'Bit diameter', 12.7], ['bush_diameter', 'Bushing diameter', 15.875],
-  ['fence_bevel', 'Fence bevel (°)', 0], ['template_length', 'Template length', 0], ['template_face', 'Template border', 38.1],
+  ['fence_bevel', 'Fence bevel (°)', 0], ['template_face', 'Template border', 38.1],
   ['tolerance', 'Clearance per side', 0.25],
   ['face_screws', 'Top screw holes', true], ['fence_screws', 'Fence screw holes', true], ['dados', 'Clamp slots', false],
   ['r_top_far', 'Corner A', 0], ['r_top_fence', 'Corner B (fence side)', 0], ['r_bottom_fence', 'Corner C (fence side)', 0], ['r_bottom_far', 'Corner D', 0],
-  ['step_pos', 'Door thickness', 0], ['rabbet_depth', 'Stop height', 0], ['ledge_width', 'Stop overhang', 25]];
+  ['step_pos', 'Door thickness', 0], ['rabbet_depth', 'Stop height', 0], ['ledge_width', 'Stop overhang', 25],
+  ['template_length', 'Template length', 0]];
 const SIMPLE = ['width', 'height', 'inside_radius', 'template_thick', 'fence_depth', 'back_set', 'bit_diameter', 'bush_diameter'];
 const ADVANCED = FIELDS.filter(f => !SIMPLE.includes(f[0]));
 const RADII = ['r_top_far', 'r_top_fence', 'r_bottom_far', 'r_bottom_fence'];
@@ -25,12 +26,12 @@ const show = mm => +(mm / unit).toFixed(unit === 1 ? 2 : 4);
 const DEG = ['fence_bevel'];
 
 function buildForm() {
-  const field = ([k, name]) => ({ face_screws: '<h3>Hold-down</h3>', step_pos: '<h3>Jamb settings</h3>' }[k] || '') + (typeof p[k] === 'boolean'
+  const field = ([k, name]) => ({ face_screws: '<h3>Hold-down</h3>', r_top_far: '<h3>Corner radii</h3>', step_pos: '<h3>Jamb settings</h3>', template_length: '<h3>Screw hole reuse</h3>' }[k] || '') + (typeof p[k] === 'boolean'
     ? `<label>${name}<input type="checkbox" name="${k}" ${p[k] ? 'checked' : ''}></label>`
     : `<label>${name}<input type="number" step="any" name="${k}" value="${AUTO.includes(k) && !p[k] ? '' : DEG.includes(k) ? p[k] : show(p[k])}" ${AUTO.includes(k) ? 'placeholder="auto"' : ''}></label>`) + (k === 'template_length' ? `<button type="button" id="lockLen">${p[k] ? 'Unlock length' : 'Lock current length'}</button><br>` : '') + (HINTS[k] ? `<small>${HINTS[k]}</small>` : '');
   const open = $('adv')?.open;
   $('form').innerHTML = FIELDS.filter(f => SIMPLE.includes(f[0])).map(field).join('')
-    + `<details id="adv" ${open ? 'open' : ''}><summary id="advsum"></summary>${ADVANCED.map(field).join('')}<button type="button" id="reset">Reset advanced settings</button></details>`;
+    + `<details id="adv" ${open ? 'open' : ''}><summary id="advsum"></summary><button type="button" id="reset">Reset advanced settings</button>${ADVANCED.map(field).join('')}</details>`;
   $('lockLen').onclick = () => { p.template_length = p.template_length ? 0 : +(2 * derive().half).toFixed(2); buildForm(); update(); };
   $('reset').onclick = () => { ADVANCED.forEach(f => p[f[0]] = f[2]); buildForm(); update(); };
   lock();

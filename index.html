@@ -16,7 +16,9 @@ button:disabled{opacity:.4;cursor:default}#msg{white-space:pre-wrap;color:#a11}
 #drawing,#section{display:block;width:100%;height:auto}
 @media(max-width:1000px){main{grid-template-columns:1fr}}
 summary{cursor:pointer;font-weight:600;margin:10px 0}h3{font-size:15px;margin:14px 0 4px}small{color:#55666e}
-#reset,#lockLen{width:auto;margin:4px 0;padding:3px 8px;background:none;color:#1d3a47;border:1px solid #9aa8ae;font-size:13px;font-weight:400}
+#reset,#lockLen{width:auto;margin:4px 0;padding:10px 14px;border-radius:6px;background:#fd0;color:#000;font:600 15px/1.4 system-ui,sans-serif}
+.notices{border-left:4px solid #a11;padding:0 12px;margin-bottom:12px}.notices p{margin:6px 0}
+.howto{margin-top:18px;border-top:1px solid #c5ced2}.howto h2{font-size:17px}.howto li{margin:6px 0}
 #gen,#dl,.coffee{display:block;width:100%;padding:10px;margin-top:8px;border-radius:6px;font:600 15px/1.4 system-ui,sans-serif;text-align:center}
 .coffee{background:#fd0;color:#000;text-decoration:none}
 #msg:empty{display:none}
@@ -44,11 +46,26 @@ section{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 <div class="actions"><p id="msg" role="alert"></p>
 <button id="gen">Generate STL</button><button id="dl" disabled>Download STL</button>
 <a class="coffee" href="https://buymeacoffee.com/DarkHorseCarpentry" target="_blank" rel="noopener">&#9749; Buy me a coffee</a></div>
+</section>
+<section><div class="notices">
 <p style="color:#a11"><b>Use a guide bushing, not a bearing bit.</b> A bearing can create enough heat to melt a plastic template.</p>
 <p><small><b>Use at your own risk.</b> No warranty. Check all dimensions, test on scrap and follow your router’s safety instructions; you are responsible for any injury or damage.</small></p>
 <p><small>Built with OpenSCAD (GPL, <a href="vendor/OPENSCAD-COPYING.txt">license</a>).</small></p>
-</section>
-<section><svg id="drawing" role="img" aria-label="Dimensioned top view"></svg><svg id="section" role="img" aria-label="Section view"></svg></section>
+</div>
+<svg id="drawing" role="img" aria-label="Dimensioned top view"></svg><svg id="section" role="img" aria-label="Section view"></svg>
+<div class="howto">
+<h2>How to make a door mortise router template</h2>
+<ol>
+<li><b>Measure</b> your hardware: mortise width, length and corner radius.</li>
+<li><b>Set the backset:</b> the distance from the fence to the centre of the mortise.</li>
+<li><b>Enter your router bit and guide bushing diameters.</b> The template window size depends on both.</li>
+<li><b>Generate and check</b> the drawings and 3D preview, then download the STL.</li>
+<li><b>3D print</b> it with the top face down on the print bed, fence pointing up.</li>
+<li><b>Position</b> it using the V marks against a centre line marked on tape, then fasten or clamp it securely.</li>
+<li><b>Test on scrap</b> before cutting your door or jamb.</li>
+</ol>
+<p><b>Advanced:</b> fence bevel, clamp slots, individual corner radii, jamb stop step and a locked template length for reusing screw holes.</p>
+</div></section>
 <section><div id="view"></div></section>
 </main>
 <script type="module" src="app.js"></script>
