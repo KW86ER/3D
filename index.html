@@ -7,11 +7,13 @@
 header{padding:12px 20px;background:#1d3a47;color:#fff}h1{margin:0;font-size:20px}
 main{display:grid;grid-template-columns:300px 1fr 1fr;gap:16px;padding:16px}
 section{background:#fff;padding:14px;border:1px solid #c5ced2}
-label{display:flex;justify-content:space-between;gap:8px;margin:6px 0}input,select{width:100px;padding:4px}
+label{display:flex;justify-content:space-between;gap:8px;margin:6px 0}input,select{width:100px;padding:4px}input[type=checkbox]{width:20px}input:disabled{opacity:.4}
 button{width:100%;padding:10px;margin-top:8px;background:#b8431f;color:#fff;border:0;font-weight:600;cursor:pointer}
 button:disabled{opacity:.4;cursor:default}#msg{white-space:pre-wrap;color:#a11}
 #view{height:520px}svg{width:100%;height:520px}
 @media(max-width:1000px){main{grid-template-columns:1fr}}
+summary{cursor:pointer;font-weight:600;margin:10px 0}h3{font-size:15px;margin:14px 0 4px}small{color:#55666e}
+#reset,#lockLen{width:auto;margin:4px 0;padding:3px 8px;background:none;color:#1d3a47;border:1px solid #9aa8ae;font-size:13px;font-weight:400}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head><body>
@@ -20,13 +22,13 @@ button:disabled{opacity:.4;cursor:default}#msg{white-space:pre-wrap;color:#a11}
 <section>
 <label>Units<select id="units"><option value="1">mm</option><option value="25.4">inches</option></select></label>
 <form id="form"></form>
-<p id="info"></p><p id="msg" role="alert"></p>
+<p id="warn" role="status" style="color:#8a5300"></p><p id="info"></p><p id="msg" role="alert"></p>
 <button id="gen">Generate STL</button><button id="dl" disabled>Download STL</button>
 <p style="color:#a11"><b>Use a guide bushing, not a bearing bit.</b> A bearing can create enough heat to melt a plastic template.</p>
 <p><small><b>Use at your own risk.</b> No warranty. Check all dimensions, test on scrap and follow your router’s safety instructions; you are responsible for any injury or damage.</small></p>
 <p><small>Built with OpenSCAD (GPL, <a href="vendor/OPENSCAD-COPYING.txt">license</a>).</small></p>
 </section>
-<section><svg id="drawing" role="img" aria-label="Dimensioned top view"></svg></section>
+<section><svg id="drawing" role="img" aria-label="Dimensioned top view"></svg><svg id="section" role="img" aria-label="Section view" style="height:280px"></svg></section>
 <section><div id="view"></div></section>
 </main>
 <script type="module" src="app.js"></script>

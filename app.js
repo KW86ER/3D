@@ -3,40 +3,116 @@ import { OrbitControls } from './vendor/OrbitControls.js';
 import { STLLoader } from './vendor/STLLoader.js';
 
 const FIELDS = [
-  ['width', 'Cutout width', 76.2], ['height', 'Cutout height', 152.4], ['inside_radius', 'Corner radius', 15.875],
-  ['template_face', 'Border around cutout', 38.1], ['template_thick', 'Template thickness', 19.05],
-  ['fence_depth', 'Fence depth', 44.45], ['back_set', 'Backset (centre to fence)', 76.2],
-  ['far_edge', 'Fence to far edge', 0], ['bit_diameter', 'Bit diameter', 12.7], ['bush_diameter', 'Bushing diameter', 15.875], ['tolerance', 'Clearance', 0.25]];
+  ['width', 'Mortise width', 76.2], ['height', 'Mortise length', 152.4], ['inside_radius', 'Mortise corner radius', 15.875],
+  ['template_thick', 'Template thickness', 19.05], ['fence_depth', 'Fence depth', 44.45], ['back_set', 'Backset (fence to mortise centre)', 76.2],
+  ['bit_diameter', 'Bit diameter', 12.7], ['bush_diameter', 'Bushing diameter', 15.875],
+  ['fence_bevel', 'Fence bevel (°)', 0], ['template_length', 'Template length', 0], ['template_face', 'Template border', 38.1],
+  ['tolerance', 'Clearance per side', 0.25], ['screw_diameter', 'Screw hole diameter', 4.5], ['head_diameter', 'Screw head diameter', 9],
+  ['face_screws', 'Top screw holes', true], ['fence_screws', 'Fence screw holes', true], ['dados', 'Clamp slots', false],
+  ['r_top_far', 'Corner A', 0], ['r_top_fence', 'Corner B (fence side)', 0], ['r_bottom_fence', 'Corner C (fence side)', 0], ['r_bottom_far', 'Corner D', 0],
+  ['step_pos', 'Door thickness', 0], ['rabbet_depth', 'Stop height', 0], ['ledge_width', 'Stop overhang', 25]];
+const SIMPLE = ['width', 'height', 'inside_radius', 'template_thick', 'fence_depth', 'back_set', 'bit_diameter', 'bush_diameter'];
+const ADVANCED = FIELDS.filter(f => !SIMPLE.includes(f[0]));
+const RADII = ['r_top_far', 'r_top_fence', 'r_bottom_far', 'r_bottom_fence'];
+const AUTO = ['step_pos', 'template_length', ...RADII];
+const HINTS = { template_length: 'Blank = automatic. Use the same length to reuse screw holes.',
+  step_pos: 'Leave blank for automatic size.', rabbet_depth: 'For jambs only. 0 = no stop step. Requires clamp slots off.' };
 const $ = id => document.getElementById(id);
 const p = Object.fromEntries(FIELDS.map(f => [f[0], f[2]]));
 let unit = 1, stl = null, worker = null;
 const show = mm => +(mm / unit).toFixed(unit === 1 ? 2 : 4);
+const DEG = ['fence_bevel'];
 
 function buildForm() {
-  $('form').innerHTML = FIELDS.map(([k, name]) =>
-    `<label>${name}<input type="number" step="any" name="${k}" value="${k === 'far_edge' && !p[k] ? '' : show(p[k])}" ${k === 'far_edge' ? 'placeholder="auto"' : ''}></label>`).join('');
+  const field = ([k, name]) => ({ face_screws: '<h3>Hold-down</h3>', step_pos: '<h3>Jamb settings</h3>' }[k] || '') + (typeof p[k] === 'boolean'
+    ? `<label>${name}<input type="checkbox" name="${k}" ${p[k] ? 'checked' : ''}></label>`
+    : `<label>${name}<input type="number" step="any" name="${k}" value="${AUTO.includes(k) && !p[k] ? '' : DEG.includes(k) ? p[k] : show(p[k])}" ${AUTO.includes(k) ? 'placeholder="auto"' : ''}></label>`) + (k === 'template_length' ? `<button type="button" id="lockLen">${p[k] ? 'Unlock length' : 'Lock current length'}</button><br>` : '') + (HINTS[k] ? `<small>${HINTS[k]}</small>` : '');
+  const open = $('adv')?.open;
+  $('form').innerHTML = FIELDS.filter(f => SIMPLE.includes(f[0])).map(field).join('')
+    + `<details id="adv" ${open ? 'open' : ''}><summary id="advsum"></summary>${ADVANCED.map(field).join('')}<button type="button" id="reset">Reset advanced settings</button></details>`;
+  $('lockLen').onclick = () => { p.template_length = p.template_length ? 0 : +(2 * derive().half).toFixed(2); buildForm(); update(); };
+  $('reset').onclick = () => { ADVANCED.forEach(f => p[f[0]] = f[2]); buildForm(); update(); };
+  lock();
 }
+const lock = () => {
+  ['rabbet_depth', 'ledge_width'].forEach(k => { $('form').elements[k].disabled = p.dados; });
+  const n = ADVANCED.filter(f => p[f[0]] !== f[2]).length;
+  $('advsum').textContent = n ? `Advanced (${n} changed)` : 'Advanced';
+};
+const radius = k => p[k] || p.inside_radius;
 
 function derive() {
   const o = (p.bush_diameter - p.bit_diameter) / 2 + p.tolerance;
   const d = { o, w: p.width + 2 * o, h: p.height + 2 * o, r: p.inside_radius + o,
-    half: p.height / 2 + p.template_face + o, fence: p.back_set + p.tolerance };
+    half: p.template_length ? p.template_length / 2 : p.height / 2 + p.template_face + o, fence: p.back_set + p.tolerance };
   d.right = d.fence + p.template_thick;
-  d.left = p.far_edge ? d.fence - p.far_edge : -(p.width / 2 + p.template_face + o);
+  d.step = p.step_pos ? p.step_pos - p.back_set : p.width / 2 + p.template_face + o;
+  d.rabbet = !p.dados && p.rabbet_depth > 0;
+  d.left = -(d.step + (d.rabbet ? p.ledge_width : 0));
   return d;
 }
 
 function problem(d) {
-  if (Object.entries(p).some(([k, v]) => !(v > 0) && !((k === 'tolerance' || k === 'far_edge') && v === 0))) return 'Every value must be a positive number.';
+  const zeroOk = ['tolerance', 'rabbet_depth', 'fence_depth', ...AUTO];
+  if (Object.entries(p).some(([k, v]) => typeof v === 'number' && !DEG.includes(k) && !(v > 0) && !(v === 0 && zeroOk.includes(k)))) return 'Values must be positive (fence depth, stop height and clearance may be 0).';
+  const n = v => `${show(v)} ${unit === 1 ? 'mm' : 'in'}`;
   if (Object.values(p).some(v => v > 1000)) return 'Values must be 1000 mm or less.';
+  if (Math.abs(p.fence_bevel) > 5) return 'Fence bevel must be between -5 and 5 degrees.';
   if (p.bush_diameter <= p.bit_diameter) return 'Bushing must be larger than the bit.';
-  if (2 * p.inside_radius > Math.min(p.width, p.height) + 0.01) return 'Corner radius is too large for this cutout.';
-  if (d.r - (p.bush_diameter - p.bit_diameter) / 2 < p.bit_diameter / 2) return 'Corner radius cannot be smaller than the bit radius.';
-  if (p.template_face + d.o < 19.05) return 'Border is too narrow: the clamp slots would break into the cutout.';
-  if (p.template_thick <= 10.7) return 'Thickness must be more than 10.7 mm (clamp slot depth).';
-  if (d.w / 2 - d.fence > 0.01) return `Too wide for this backset. Maximum width ${show(2 * (d.fence - d.o))} ${unit === 1 ? 'mm' : 'in'}.`;
-  if (d.left > -d.w / 2 - 6) return `Fence to far edge must be at least ${show(d.fence + d.w / 2 + 6)} ${unit === 1 ? 'mm' : 'in'} (or blank for auto).`;
+  const [a, b, c, e] = RADII.map(radius), over = (x, y) => x + y > 0.01;
+  if ([a, b, c, e].some(r => r + p.tolerance < p.bit_diameter / 2)) return 'Corner radius cannot be smaller than the bit radius.';
+  if (over(a + b - p.width, 0) || over(c + e - p.width, 0) || over(a + c - p.height, 0) || over(b + e - p.height, 0)) return 'Two neighbouring corner radii are too large for that side of the mortise.';
+  const end = Math.max(6, p.dados ? 19.05 : 0, p.face_screws ? 13.7 + p.head_diameter / 2 : 0);
+  if (d.half - d.h / 2 < end - 0.01) return p.template_length
+    ? `Template length too short for this mortise. Minimum ${n(d.h + 2 * end)}.`
+    : `Template border too narrow. Minimum ${n(end + d.o - p.tolerance * 0)}.`;
+  if (p.dados && p.template_thick <= 10.7) return 'Thickness must be more than 10.7 mm (clamp slot depth).';
+  if (d.w / 2 - d.fence > 0.01) return `Mortise too wide for this backset. Maximum mortise width ${show(2 * (d.fence - d.o))} ${unit === 1 ? 'mm' : 'in'}.`;
+  if (p.template_thick < 6) return `Template thickness must be at least ${n(6)}.`;
+  const minStep = d.w / 2 + (d.rabbet ? 0 : 6);
+  if (d.step < minStep - 0.01) return `${d.rabbet ? 'Door thickness' : 'Template inside width'} must be at least ${n(minStep + p.back_set)}.`;
+  if (d.rabbet && p.template_thick - p.rabbet_depth < 5.99) return `Stop height too large. Maximum ${n(p.template_thick - 6)} at this template thickness.`;
+  if (p.face_screws || p.fence_screws) {
+    if (p.head_diameter <= p.screw_diameter || p.head_diameter > 14) return 'Screw head must be larger than the hole and no more than 14 mm.';
+    if (p.fence_screws && p.fence_depth > 0 && p.fence_depth < p.head_diameter + 6) return `Fence screws need a fence at least ${n(p.head_diameter + 6)} deep.`;
+  }
   return '';
+}
+
+function windowPath(d) {
+  // order: top-left, top-right, bottom-right, bottom-left (SVG)
+  let [a, b, c, e] = ['r_top_far', 'r_top_fence', 'r_bottom_fence', 'r_bottom_far'].map(k => radius(k) + d.o);
+  const x = d.w / 2, y = d.h / 2, arc = (r, px, py) => `A${r} ${r} 0 0 1 ${px} ${py}`;
+  return `M${-x + a} ${-y}H${x - b}${arc(b, x, -y + b)}V${y - c}${arc(c, x - c, y)}H${-x + e}${arc(e, -x, y - e)}V${-y + a}${arc(a, -x + a, -y)}Z`;
+}
+
+const lean = () => p.fence_depth * Math.tan(p.fence_bevel * Math.PI / 180);
+
+function corners(d, f) {
+  // A top left, B top right, C bottom right, D bottom left
+  const x = d.w / 2 - 1.5 * f, y = d.h / 2 - 1.5 * f;
+  return [['A', -x, -y], ['B', x, -y], ['C', x, y], ['D', -x, y]]
+    .map(([t, cx, cy]) => `<text x="${cx}" y="${cy + f / 2}" font-weight="bold">${t}</text>`).join('');
+}
+
+function section(d, f, dim) {
+  // Cut through the middle of the jig; drawing y = -model z
+  const { left: L, right: R } = d, T = p.template_thick, D = p.fence_depth, F = d.fence, W = d.w / 2, k = lean();
+  const poly = pts => `<polygon points="${pts.map(q => q.join(',')).join(' ')}"/>`;
+  const rd = d.rabbet ? p.rabbet_depth : 0;
+  const farPart = d.rabbet ? [[L, -T], [-W, -T], [-W, 0], [-d.step, 0], [-d.step, -rd], [L, -rd]] : [[L, -T], [-W, -T], [-W, 0], [L, 0]];
+  const low = Math.max(D, 0), x0 = L - 7 * f, width = R - L + 10 * f + Math.abs(k);
+  $('section').setAttribute('viewBox', `${x0} ${-T - 4 * f} ${width} ${T + low + 9 * f}`);
+  $('section').innerHTML = `<g fill="#e8d3a6" stroke="#17252b" stroke-width="${f / 8}">
+    ${poly(farPart)}${poly([[W, -T], [R, -T], [R, 0], [W, 0]])}
+    ${D ? poly([[F, 0], [R, 0], [R - k, D], [F - k, D]]) : ''}
+    ${p.dados ? `<path d="M${L} ${-T + 10.7}H${-W}M${W} ${-T + 10.7}H${R}" stroke-dasharray="${f / 2}"/>` : ''}</g>
+    <g stroke-width="${f / 10}" font-size="${f * 1.2}" text-anchor="middle" fill="#17252b">
+    ${dim(L - (rd ? 5 : 2) * f, -T, L - (rd ? 5 : 2) * f, 0, rd ? '' : 'Template thickness')}
+    ${rd ? dim(L - 2 * f, -rd, L - 2 * f, 0, 'Stop') + dim(L, -T - 1.5 * f, -d.step, -T - 1.5 * f, 'Stop overhang') : ''}
+    ${D ? dim(R + 2 * f, 0, R + 2 * f, D, 'Fence depth') : ''}
+    ${dim(-d.step, low + 3 * f, F, low + 3 * f, d.rabbet ? 'Door thickness' : 'Template inside width')}
+    ${D && p.fence_bevel ? `<text x="${F - 4 * f}" y="${D}">Fence bevel ${p.fence_bevel}°</text>` : ''}</g>`;
 }
 
 function draw(d) {
@@ -52,29 +128,36 @@ function draw(d) {
   $('drawing').setAttribute('viewBox', `${L - 5 * f} ${-H - 5 * f} ${R - L + 8 * f} ${2 * H + 11 * f}`);
   $('drawing').innerHTML = `<defs><marker id="a" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="6" markerHeight="6"><path d="M4 0V8M1 4H7" stroke="#b8431f"/></marker></defs>
     <g fill="none" stroke="#17252b" stroke-width="${f / 8}" vector-effect="non-scaling-stroke">
-    ${rect(L, -H, R - L, 2 * H)}${rect(-d.w / 2, -d.h / 2, d.w, d.h, `rx="${d.r}"`)}
-    ${rect(d.fence, -H, p.template_thick, 2 * H, `stroke-dasharray="${f / 2}"`)}
-    ${rect(L, -slot - 12.7, R - L, 12.7, 'opacity=".35"')}${rect(L, slot, R - L, 12.7, 'opacity=".35"')}
+    ${rect(L, -H, R - L, 2 * H)}<path d="${windowPath(d)}"/>
+    ${p.fence_depth ? rect(d.fence, -H, p.template_thick, 2 * H, `stroke-dasharray="${f / 2}"`) : ''}
+    ${d.rabbet ? `<path d="M${-d.step} ${-H}V${H}" stroke-dasharray="${f / 2}"/>` : ''}
+    ${p.face_screws ? [-1, 1].map(i => `<circle cx="0" cy="${i * (H - 12.7)}" r="${p.head_diameter / 2}"/>`).join('') : ''}
+    ${p.dados ? rect(L, -slot - 12.7, R - L, 12.7, 'opacity=".35"') + rect(L, slot, R - L, 12.7, 'opacity=".35"') : ''}
     <path d="M${-f} 0H${f}M0 ${-f}V${f}"/></g>
     <g stroke-width="${f / 10}" font-size="${f * 1.2}" text-anchor="middle" fill="#17252b">
     ${dim(L, -H - 2 * f, R, -H - 2 * f, 'Overall')}
     ${dim(L - 2 * f, -H, L - 2 * f, H, 'Overall')}
-    ${dim(-d.w / 2, d.h / 4, d.w / 2, d.h / 4, 'Window')}
-    ${dim(-d.w / 4, -d.h / 2, -d.w / 4, d.h / 2, 'Window')}
-    ${dim(0, H + 2 * f, d.fence, H + 2 * f, 'Centre to fence')}
-    ${dim(L, H + 4 * f, d.fence, H + 4 * f, 'Fence to far edge')}</g>`;
+    ${dim(-d.w / 2, d.h / 4, d.w / 2, d.h / 4, '')}
+    ${dim(-d.w / 4, -d.h / 2, -d.w / 4, d.h / 2, '')}
+    ${corners(d, f)}
+    ${dim(0, H + 2 * f, d.fence, H + 2 * f, 'Backset')}
+    ${dim(-d.step, H + 4 * f, d.fence, H + 4 * f, d.rabbet ? 'Door thickness' : 'Template inside width')}</g>`;
+  section(d, f, dim);
   const u = unit === 1 ? 'mm' : 'in';
-  $('info').innerHTML = `<b>Finished cut:</b> ${show(p.width + 2 * p.tolerance)} × ${show(p.height + 2 * p.tolerance)} ${u}, corner radius ${show(d.r - (p.bush_diameter - p.bit_diameter) / 2)}<br>
-    <b>Wood left at fence side:</b> ${show(p.back_set - p.width / 2)} ${u}${p.back_set - p.width / 2 < 3.99 ? ' <span style="color:#a11">(under 4 mm: fragile)</span>' : ''}<br>
-    <b>Print size:</b> ${show(R - L)} × ${show(2 * H)} × ${show(p.template_thick + p.fence_depth)} ${u}`;
+  $('info').innerHTML = `<b>Mortise size:</b> ${show(p.width + 2 * p.tolerance)} × ${show(p.height + 2 * p.tolerance)} ${u}, corner radius ${[...new Set(RADII.map(k => show(radius(k) + p.tolerance)))].join(' / ')}<br>
+    <b>Mortise to fence:</b> ${show(p.back_set - p.width / 2)} ${u}${p.back_set - p.width / 2 < 3.99 ? ' <span style="color:#a11">(under 4 mm: fragile)</span>' : ''}<br>
+    ${d.rabbet ? `<b>Stop overhang:</b> ${show(p.ledge_width)} ${u}, ${show(p.template_thick - p.rabbet_depth)} thick<br>` : ''}
+    <b>Print size:</b> ${show(R - L + Math.max(0, -lean()))} × ${show(2 * H)} × ${show(p.template_thick + p.fence_depth)} ${u}`;
 }
 
 function update() {
   if (worker) { worker.terminate(); worker = null; }
   stl = null; $('dl').disabled = true; if (mesh) mesh.visible = false;
   const d = derive(), err = problem(d);
-  $('msg').textContent = err; $('gen').disabled = !!err; $('gen').textContent = 'Generate STL';
-  if (!err) draw(d); else { $('drawing').innerHTML = ''; $('info').textContent = ''; }
+  lock(); $('msg').textContent = err;
+  $('lockLen').textContent = p.template_length ? 'Unlock length' : 'Lock current length';
+  $('warn').textContent = p.dados && p.rabbet_depth > 0 ? 'Stop step unavailable with clamp slots on. The stop overhang is removed; turn clamp slots off to use it.' : ''; $('gen').disabled = !!err; $('gen').textContent = 'Generate STL';
+  if (!err) draw(d); else { $('section').innerHTML = ''; $('drawing').innerHTML = ''; $('info').textContent = ''; }
 }
 
 const box = $('view'), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 1, 10000);
@@ -127,7 +210,7 @@ $('dl').onclick = () => {
   a.download = `door-template_${p.width}x${p.height}mm.stl`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
-$('form').oninput = e => { p[e.target.name] = +e.target.value * unit; update(); };
+$('form').oninput = e => { const t = e.target; p[t.name] = t.type === 'checkbox' ? t.checked : +t.value * (DEG.includes(t.name) ? 1 : unit); update(); };
 $('form').onsubmit = e => e.preventDefault();
 $('units').onchange = e => { unit = +e.target.value; buildForm(); };
 buildForm(); update();
