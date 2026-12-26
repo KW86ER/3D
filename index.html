@@ -13,7 +13,7 @@ label{display:flex;justify-content:space-between;gap:8px;margin:6px 0}input,sele
 button{width:100%;padding:10px;margin-top:8px;background:#b8431f;color:#fff;border:0;font-weight:600;cursor:pointer}
 button:disabled{opacity:.4;cursor:default}#msg{white-space:pre-wrap;color:#a11}
 #view{height:520px}
-#drawing,#section{width:100%;height:520px}
+#drawing,#section{display:block;width:100%;height:auto}
 .bmc-btn svg{width:auto !important}
 @media(max-width:1000px){main{grid-template-columns:1fr}}
 summary{cursor:pointer;font-weight:600;margin:10px 0}h3{font-size:15px;margin:14px 0 4px}small{color:#55666e}
@@ -26,7 +26,6 @@ summary{cursor:pointer;font-weight:600;margin:10px 0}h3{font-size:15px;margin:14
     <h1>DARK HORSE DESIGN</h1>
     <p>Door Machining Template Generator v0.9 Beta</p>
   </div>
-  <script type="text/javascript" src="https://cdnjs.buymeacoffee.com/1.0.0/button.prod.min.js" data-name="bmc-button" data-slug="DarkHorseCarpentry" data-color="#FFDD00" data-emoji="" data-font="Cookie" data-text="Buy me a coffee" data-outline-color="#000000" data-font-color="#000000" data-coffee-color="#ffffff"></script>
 </header>
 <main>
 <section>
@@ -34,11 +33,12 @@ summary{cursor:pointer;font-weight:600;margin:10px 0}h3{font-size:15px;margin:14
 <form id="form"></form>
 <p id="warn" role="status" style="color:#8a5300"></p><p id="info"></p><p id="msg" role="alert"></p>
 <button id="gen">Generate STL</button><button id="dl" disabled>Download STL</button>
+<div style="text-align:center;margin-top:12px"><script type="text/javascript" src="https://cdnjs.buymeacoffee.com/1.0.0/button.prod.min.js" data-name="bmc-button" data-slug="DarkHorseCarpentry" data-color="#FFDD00" data-emoji="" data-font="Cookie" data-text="Buy me a coffee" data-outline-color="#000000" data-font-color="#000000" data-coffee-color="#ffffff"></script></div>
 <p style="color:#a11"><b>Use a guide bushing, not a bearing bit.</b> A bearing can create enough heat to melt a plastic template.</p>
 <p><small><b>Use at your own risk.</b> No warranty. Check all dimensions, test on scrap and follow your router’s safety instructions; you are responsible for any injury or damage.</small></p>
 <p><small>Built with OpenSCAD (GPL, <a href="vendor/OPENSCAD-COPYING.txt">license</a>).</small></p>
 </section>
-<section><svg id="drawing" role="img" aria-label="Dimensioned top view"></svg><svg id="section" role="img" aria-label="Section view" style="height:280px"></svg></section>
+<section><svg id="drawing" role="img" aria-label="Dimensioned top view"></svg><svg id="section" role="img" aria-label="Section view"></svg></section>
 <section><div id="view"></div></section>
 </main>
 <script type="module" src="app.js"></script>
