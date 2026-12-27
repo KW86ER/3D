@@ -30,7 +30,7 @@ button{cursor:pointer;border-radius:4px;font:600 14px/1.4 system-ui,sans-serif}b
 .notices{border-left:3px solid var(--warn);padding:0 12px;margin-bottom:12px}.notices p{margin:6px 0}.notices p[style]{color:var(--warn)!important}
 .howto{margin-top:18px;border-top:1px solid var(--border)}.howto h2{font-size:16px}.howto li{margin:6px 0}
 #view{height:520px;background:radial-gradient(circle at 50% 40%,var(--view1),var(--view2))}
-#drawing,#section{display:block;width:100%;height:auto;background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/20px 20px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/20px 20px}
+#finish{margin-bottom:12px}#finish,#drawing,#section{display:block;width:100%;height:auto;background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/20px 20px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/20px 20px}
 svg [stroke="#17252b"]{stroke:var(--line)}svg [fill="#17252b"],svg text{fill:var(--line)}
 svg [stroke="#b8431f"]{stroke:var(--dim)}svg [fill="#e8d3a6"]{fill:var(--solid)}
 @media(max-width:700px){header{grid-template-columns:1fr auto}header img{grid-row:1;grid-column:1/-1;justify-self:center}}
@@ -67,6 +67,7 @@ try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(match
 <p><small><b>Use at your own risk.</b> No warranty. Check all dimensions, test on scrap and follow your router’s safety instructions; you are responsible for any injury or damage.</small></p>
 <p><small>Built with OpenSCAD (GPL, <a href="vendor/OPENSCAD-COPYING.txt">license</a>).</small></p>
 </div>
+<svg id="finish" role="img" aria-label="Finished mortise"></svg>
 <svg id="drawing" role="img" aria-label="Dimensioned top view"></svg><svg id="section" role="img" aria-label="Section view"></svg>
 <div class="howto">
 <h2>How to make a door mortise router template</h2>

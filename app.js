@@ -101,7 +101,7 @@ function corners(d, f) {
     .map(([t, cx, cy]) => `<text x="${cx}" y="${cy + f / 2}" font-weight="bold">${t}</text>`).join('');
 }
 
-const span = (d, f) => [d.left - 7 * f, d.right - d.left + 10 * f + Math.abs(lean())];
+const span = (d, f) => [d.left - 7 * f, d.right - d.left + 11.2 * f + Math.abs(lean())];
 
 function section(d, f, dim) {
   // Cut through the middle of the jig; drawing y = -model z
@@ -109,33 +109,65 @@ function section(d, f, dim) {
   const poly = pts => `<polygon points="${pts.map(q => q.join(',')).join(' ')}"/>`;
   const rd = d.depth;
   const farPart = d.rabbet ? [[L, -T], [-W, -T], [-W, 0], [-d.step, 0], [-d.step, -rd], [L, -rd]] : [[L, -T], [-W, -T], [-W, 0], [L, 0]];
-  const low = Math.max(D, 0), [x0, width] = span(d, f);
+  const pole = p.story_pole ? 38.1 : 0, low = Math.max(D, pole), [x0, width] = span(d, f); // pole shown 1.5in long
   const top = Math.max(T + 4 * f, T / 2 + 10 * f), bottom = Math.max(low + 5 * f, low / 2 + 9 * f); // room for rotated labels
   $('section').setAttribute('viewBox', `${x0} ${-top} ${width} ${top + bottom}`);
   $('section').innerHTML = `<g fill="#e8d3a6" stroke="#17252b" stroke-width="${f / 8}">
     ${poly(farPart)}${poly([[W, -T], [R, -T], [R, 0], [W, 0]])}
+    ${pole ? `<rect x="${F - p.story_width}" y="0" width="${p.story_width}" height="${pole}" fill="#8b5a2b" stroke="none"/><path d="M${F - p.story_width} ${pole}V0H${F}V${pole}" fill="none"/><text transform="translate(${F - p.story_width / 2} ${pole / 2}) rotate(-90)" text-anchor="middle" dominant-baseline="central" stroke="none" style="fill:#fff" font-size="${Math.min(f * 1.2, p.story_width * 0.8)}">${unit === 1 ? `${show(p.story_width)} mm` : frac(p.story_width)}</text>` : ''}
     ${D ? poly([[F, 0], [R, 0], [R - k, D], [F - k, D]]) : ''}
     ${p.dados ? `<path d="M${L} ${-T + 10.7}H${-W}M${W} ${-T + 10.7}H${R}" stroke-dasharray="${f / 2}"/>` : ''}</g>
     <g stroke-width="${f / 10}" font-size="${f * 1.2}" text-anchor="middle" fill="#17252b">
-    ${dim(L - (rd ? 5 : 2) * f, -T, L - (rd ? 5 : 2) * f, 0, rd ? '' : 'Template thickness')}
-    ${rd ? dim(L - 2 * f, -rd, L - 2 * f, 0, 'Stop') + dim(L, -T - 1.5 * f, -d.step, -T - 1.5 * f, 'Stop overhang') : ''}
+    ${dim(L - (rd ? 5.6 : 2) * f, -T, L - (rd ? 5.6 : 2) * f, 0, 'Template thickness')}
+    ${rd ? dim(L - 2 * f, -rd, L - 2 * f, 0, 'Stop') + dim(L, -T - 2.4 * f, -d.step, -T - 2.4 * f, 'Stop overhang') : ''}
     ${D ? dim(R + 2 * f, 0, R + 2 * f, D, 'Fence depth') : ''}
     ${dim(-d.step, low + 3 * f, F, low + 3 * f, p.step_pos ? 'Fence to stop' : 'Template inside width')}
     ${D && p.fence_bevel ? `<text x="${F - 4 * f}" y="${D}">Fence bevel ${p.fence_bevel}°</text>` : ''}</g>`;
+}
+
+// Millimetres as a fraction of an inch to the nearest 1/64 (plain number in mm mode)
+function frac(mm) {
+  if (unit === 1) return show(mm);
+  const n = Math.round(Math.abs(mm) / 25.4 * 64), whole = Math.floor(n / 64);
+  let num = n % 64, den = 64;
+  while (num && num % 2 === 0) { num /= 2; den /= 2; }
+  return `${mm < 0 && n ? '-' : ''}${[whole || '', num ? `${num}/${den}` : ''].filter(Boolean).join(' ') || 0}"`;
+}
+
+// The finished cut as seen on the door or jamb; the fence edge is on the right, ends left open.
+function finished(d, f, dim) {
+  const tol = p.tolerance, W = p.width / 2 + tol, H = p.height / 2 + tol, [x0, width] = span(d, f);
+  const edge = p.back_set + tol, other = p.step_pos ? edge - p.step_pos : null;
+  const stop = p.step_pos && p.rabbet_depth > 0 ? other - p.jamb_clearance : null;
+  const top = -H - 3 * f, bottom = H + 3 * f, left = stop ?? other ?? x0;
+  const line = (x, dash = '') => `<path d="M${x} ${top}V${bottom}" ${dash}/>`;
+  const rows = [['Edge', W, edge], ['', -W, W], ...(other === null ? [] : [['To door edge', other, -W]]), ...(stop === null ? [] : [['To stop', stop, -W]])];
+  const height = bottom - top + (rows.length * 3.4 + 2) * f;
+  $('finish').setAttribute('viewBox', `${x0} ${top - 2 * f} ${width} ${height}`);
+  $('finish').innerHTML = `<rect x="${left}" y="${top}" width="${edge - left}" height="${bottom - top}" fill="#e8d3a6" opacity=".35"/>
+    <g fill="none" stroke="#17252b" stroke-width="${f / 8}">
+    ${line(edge)}${other === null ? '' : line(other)}${stop === null ? '' : line(stop, `stroke-dasharray="${f / 2}"`)}
+    <path d="${windowPath({ o: tol, w: 2 * W, h: 2 * H })}" style="fill:var(--panel)"/></g>
+    <g stroke-width="${f / 10}" font-size="${f * 1.2}" text-anchor="middle" fill="#17252b">
+    <text x="0" y="${top - f / 2}" font-weight="bold">Finished mortise</text>
+    ${dim(-W / 3, -H, -W / 3, H, '', frac)}
+    ${rows.map(([label, a, b], i) => Math.abs(b - a) > 0.05 ? dim(a, bottom + (i * 3.4 + 1.6) * f, b, bottom + (i * 3.4 + 1.6) * f, label, frac) : '').join('')}</g>`;
 }
 
 function draw(d) {
   const { half: H, left: L, right: R } = d;
   const f = Math.max(R - L, 2 * H) / 40;
   const rect = (x, y, w, h, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" ${extra}/>`;
-  const dim = (x1, y1, x2, y2, label) => {
+  const dim = (x1, y1, x2, y2, label, fmt = show) => {
     const x = (x1 + x2) / 2, y = (y1 + y2) / 2, vertical = x1 === x2;
+    const flip = label && (vertical ? x1 < 0 : y1 < 0); // value on the drawing side, descriptor outside
     return `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#b8431f" marker-start="url(#a)" marker-end="url(#a)"/>
-      <text x="${x}" y="${y - f / 3}" ${vertical ? `transform="rotate(-90 ${x} ${y})"` : ''}>${label} ${show(Math.hypot(x2 - x1, y2 - y1))}</text>`;
+      <text x="${x}" y="${flip ? y + f * 1.35 : y - f / 3}" ${vertical ? `transform="rotate(-90 ${x} ${y})"` : ''}>${fmt(Math.hypot(x2 - x1, y2 - y1))}</text>
+      <text x="${x}" y="${flip ? y - f / 3 : y + f * 1.35}" ${vertical ? `transform="rotate(-90 ${x} ${y})"` : ''}>${label}</text>`;
   };
   const slot = H - 19.05;
   const [x0, width] = span(d, f);
-  $('drawing').setAttribute('viewBox', `${x0} ${-H - 5 * f} ${width} ${2 * H + 11 * f}`);
+  $('drawing').setAttribute('viewBox', `${x0} ${-H - 5 * f} ${width} ${2 * H + 13 * f}`);
   $('drawing').innerHTML = `<defs><marker id="a" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="6" markerHeight="6"><path d="M4 0V8M1 4H7" stroke="#b8431f"/></marker></defs>
     <g fill="none" stroke="#17252b" stroke-width="${f / 8}" vector-effect="non-scaling-stroke">
     ${rect(L, -H, R - L, 2 * H)}<path d="${windowPath(d)}"/>
@@ -151,8 +183,9 @@ function draw(d) {
     ${dim(-d.w / 4, -d.h / 2, -d.w / 4, d.h / 2, '')}
     ${corners(d, f)}
     ${dim(0, H + 2 * f, d.fence, H + 2 * f, p.story_pole ? 'Backset + story pole' : 'Backset')}
-    ${dim(-d.step, H + 4 * f, d.fence, H + 4 * f, p.step_pos ? 'Fence to stop' : 'Template inside width')}</g>`;
+    ${dim(-d.step, H + 5.4 * f, d.fence, H + 5.4 * f, p.step_pos ? 'Fence to stop' : 'Template inside width')}</g>`;
   section(d, f, dim);
+  finished(d, f, dim);
   const u = unit === 1 ? 'mm' : 'in';
   $('info').innerHTML = `<b>Mortise size:</b> ${show(p.width + 2 * p.tolerance)} × ${show(p.height + 2 * p.tolerance)} ${u}, corner radius ${[...new Set(RADII.map(k => show(radius(k) + p.tolerance)))].join(' / ')}<br>
     <b>Mortise to fence:</b> ${show(p.back_set - p.width / 2)} ${u}${p.back_set - p.width / 2 < 3.99 ? ' <span style="color:#a11">(under 4 mm: fragile)</span>' : ''}<br>
@@ -167,7 +200,7 @@ function update() {
   lock(); $('msg').textContent = err;
   $('lockLen').textContent = p.template_length ? 'Unlock length' : 'Lock current length';
   $('warn').textContent = p.dados && p.rabbet_depth > 0 ? 'Stop step unavailable with clamp slots on. The stop overhang is removed; turn clamp slots off to use it.' : ''; $('gen').disabled = !!err; $('gen').textContent = 'Generate STL';
-  if (!err) draw(d); else { $('section').innerHTML = ''; $('drawing').innerHTML = ''; $('info').textContent = ''; }
+  if (!err) draw(d); else { $('finish').innerHTML = ''; $('section').innerHTML = ''; $('drawing').innerHTML = ''; $('info').textContent = ''; }
 }
 
 const box = $('view'), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 1, 10000);
@@ -248,7 +281,7 @@ $('form').oninput = e => { const t = e.target; p[t.name] = t.type === 'checkbox'
 $('form').onsubmit = e => e.preventDefault();
 $('units').onchange = e => { unit = +e.target.value; buildForm(); sync(); };
 // Share links: the address bar follows your edits; an opened link is left as-is until you change something.
-const sync = () => history.replaceState(null, '', encode(p, unit));
+const sync = () => { $('linknote').textContent = ''; history.replaceState(null, '', encode(p, unit)); };
 
 function loadLink() {
   const link = decode(location.hash);
