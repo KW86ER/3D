@@ -734,7 +734,7 @@ function makeBlank() {
   const shop = SHOP.map(k => [k, p[k]]);
   apply({ ...q, cat: 'fp', corner: 0 }, p);
   shop.forEach(([k, v]) => p[k] = v);
-  Object.assign(p, { width: 0, height: 0, inside_radius: START.corner });
+  Object.assign(p, { width: 0, height: 0, inside_radius: START.corner, dados: false });
   autoEnd = p.end_face;
 }
 let autoEnd = null; // the custom plate's end length, while it is still ours to adjust
