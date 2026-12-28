@@ -349,19 +349,21 @@ function strikeDiagram(f, dim) {
   const rows = [[face, left, 'To face'], [left, xs, d.neck ? 'Body width' : STRIKES[q.strike].open ? 'Depth' : 'Width'], ...(d.neck ? [[xs, edge, 'Neck']] : []),
     ...(jamb && !p.double_stop ? [[stop, left, 'To stop']] : []), [face, edge, 'Door thickness'], ...(jamb && p.double_stop ? [[stop, edge + p.jamb_clearance, 'Between stops']] : [])];
   const head = jamb ? 9 : 6.5;
-  $('finish').setAttribute('viewBox', `${x0} ${top - head * f} ${width} ${bottom - top + (rows.length * 3.4 + 2 + head) * f}`);
+  $('finish').setAttribute('viewBox', `${x0} ${top - head * f} ${width} ${bottom - top + (rows.length * 3.4 + (d.neck ? 5 : 2) + head) * f}`);
   $('finish').innerHTML = `<rect x="${face}" y="${top}" width="${A}" height="${bottom - top}" fill="#e8d3a6" opacity=".35"/>
     <path d="${shape}" style="fill:var(--panel)"/>
     <g fill="none" stroke="#17252b" stroke-width="${f / 8}"><path class="cut" d="${shape}"/><path d="M${face} ${top}V${bottom}${edgeLine}"/>
+    ${d.neck ? `<path d="M${xs + nr} ${-yn}A${nr} ${nr} 0 0 1 ${xs} ${-yn - nr}M${xs} ${yn + nr}A${nr} ${nr} 0 0 1 ${xs + nr} ${yn}" stroke="#d0021b" stroke-width="${f / 2.5}" stroke-linecap="round"/>` : ''}
     ${jamb ? `<path d="M${stop} ${top}V${bottom}${p.double_stop ? `M${edge + p.jamb_clearance} ${top}V${bottom}` : ''}" stroke-dasharray="${f / 2}"/>` : ''}</g>
     <g stroke-width="${f / 10}" font-size="${f * 1.2}" text-anchor="middle" fill="#17252b">
     <text x="0" y="${top - (head - 2) * f}" font-weight="bold">Finished strike mortise</text>
     ${fromCentre(cx, [face, edge], top - 0.8 * f, -H, f, dim)}${jamb ? fromCentre(cx, [stop], top - 3.6 * f, -H, f, dim) : ''}
     <text x="${left + r + 2.5 * f}" y="${-H + Math.max(r, 1.5 * f)}">R ${frac(r)}</text>
-    ${d.neck ? `<text x="${xs + 2.8 * f}" y="${-yn - 0.8 * f}">R ${frac(nr)}</text>` : ''}
+    ${d.neck ? `<text x="${xs + 2.8 * f}" y="${-yn - 0.8 * f}" style="fill:#d0021b" font-weight="bold">R ${frac(nr)}</text>` : ''}
     ${dim(left + 0.3 * (xs - left), -H, left + 0.3 * (xs - left), H, 'Height', frac)}
     ${d.neck ? dim(left + 0.75 * (xs - left), -yn, left + 0.75 * (xs - left), yn, 'Lip height', frac) : ''}
-    ${rows.map(([a, b, t], i) => dim(a, bottom + (i * 3.4 + 1.6) * f, b, bottom + (i * 3.4 + 1.6) * f, t, frac)).join('')}</g>`;
+    ${rows.map(([a, b, t], i) => dim(a, bottom + (i * 3.4 + 1.6) * f, b, bottom + (i * 3.4 + 1.6) * f, t, frac)).join('')}
+    ${d.neck ? `<text x="${(face + edge) / 2}" y="${bottom + (rows.length * 3.4 + 2.6) * f}" style="fill:#d0021b" font-weight="bold">Red corners are cut away for good</text>` : ''}</g>`;
 }
 
 // Door edge with both pockets: the one this template cuts is solid, the other dashed
