@@ -3,7 +3,7 @@ import { OrbitControls } from './vendor/OrbitControls.js';
 import { STLLoader } from './vendor/STLLoader.js';
 import { encode, decode } from './share.js';
 import { SIZES, CORNERS, START, PLATES, EDGE_TYPES, EDGE_CORNERS, BEVEL, STRIKES, LIP_BEHIND, PULLS, PRINTERS, HINGES, bedEnd, pockets, setback, isLock, isTwoStep, NO_OVERRIDES, apply } from './presets.js';
-import { auditSource, auditResult, sameHoles } from './audit.js';
+import { auditSource, auditResult, sameHoles, outsideCorners } from './audit.js';
 import { logEvent } from './log.js';
 
 const FIELDS = [
@@ -349,12 +349,12 @@ function strikeDiagram(f, dim) {
   const rows = [[face, left, 'To face'], [left, xs, d.neck ? 'Body width' : STRIKES[q.strike].open ? 'Depth' : 'Width'], ...(d.neck ? [[xs, edge, 'Neck']] : []),
     ...(jamb && !p.double_stop ? [[stop, left, 'To stop']] : []), [face, edge, 'Door thickness'], ...(jamb && p.double_stop ? [[stop, edge + p.jamb_clearance, 'Between stops']] : [])];
   const head = jamb ? 9 : 6.5;
-  $('finish').setAttribute('viewBox', `${x0} ${top - head * f} ${width} ${bottom - top + (rows.length * 3.4 + (d.neck ? 5 : 2) + head) * f}`);
+  $('finish').setAttribute('viewBox', `${x0} ${top - head * f} ${width} ${bottom - top + (rows.length * 3.4 + (d.neck ? 3.5 : 2) + head) * f}`);
   $('finish').innerHTML = `<rect x="${face}" y="${top}" width="${A}" height="${bottom - top}" fill="#e8d3a6" opacity=".35"/>
     <path d="${shape}" style="fill:var(--panel)"/>
     <g fill="none" stroke="#17252b" stroke-width="${f / 8}"><path class="cut" d="${shape}"/><path d="M${face} ${top}V${bottom}${edgeLine}"/>
-    ${chisel ? `<path d="M${xs} ${-yn - nr}H${edge}M${xs} ${yn + nr}H${edge}" stroke="#d0021b" stroke-width="${f / 5}" stroke-dasharray="${f / 2} ${f / 4}"/>` : ''}
-    ${d.neck && !chisel ? `<path d="M${xs + nr} ${-yn}A${nr} ${nr} 0 0 1 ${xs} ${-yn - nr}M${xs} ${yn + nr}A${nr} ${nr} 0 0 1 ${xs + nr} ${yn}" stroke="#d0021b" stroke-width="${f / 2.5}" stroke-linecap="round"/>` : ''}
+    ${chisel ? `<path data-outside d="M${xs} ${-yn - nr}H${edge}M${xs} ${yn + nr}H${edge}" stroke="#d0021b" stroke-width="${f / 5}" stroke-dasharray="${f / 2} ${f / 4}"/>` : ''}
+    ${d.neck && !chisel ? `<path data-outside d="M${xs + nr} ${-yn}A${nr} ${nr} 0 0 1 ${xs} ${-yn - nr}M${xs} ${yn + nr}A${nr} ${nr} 0 0 1 ${xs + nr} ${yn}" stroke="#d0021b" stroke-width="${f / 2.5}" stroke-linecap="round"/>` : ''}
     ${jamb ? `<path d="M${stop} ${top}V${bottom}${p.double_stop ? `M${edge + p.jamb_clearance} ${top}V${bottom}` : ''}" stroke-dasharray="${f / 2}"/>` : ''}</g>
     <g stroke-width="${f / 10}" font-size="${f * 1.2}" text-anchor="middle" fill="#17252b">
     <text x="0" y="${top - (head - 2) * f}" font-weight="bold">Finished strike mortise</text>
@@ -586,7 +586,8 @@ function snapshot(jobs) {
     Object.assign(p, job);
     if (first) q.pocket = i ? (first === 'deep' ? 'shallow' : 'deep') : first;
     draw(derive());
-    return { p: job, drawn: outline() };
+    const drawn = outline(); // data-outside: the drawing already deals with its outside corners
+    return { p: job, drawn, pocket: q.pocket, corners: $('finish').querySelector('[data-outside]') ? [] : outsideCorners(job, drawn) };
   }); } catch (e) { console.warn(e); }
   Object.assign(p, keep); q.pocket = pocket; draw(derive());
   return shots;
@@ -594,6 +595,7 @@ function snapshot(jobs) {
 function showCheck() {
   const here = checked && checked.keys.includes(JSON.stringify(p)) && !$('dl').disabled ? checked : null;
   $('audit').hidden = !here;
+  markLost(here);
   if (!here) return;
   $('audit').className = here.state;
   $('audit').innerHTML = here.state === 'ok' ? '✓ Checked: the STL cuts what the drawing shows.'
@@ -608,6 +610,19 @@ function showCheck() {
     catch { prompt('Copy this report:', text); }
   };
 }
+// red arcs on the drawing where the check found wood lost that the drawing didn't warn about
+function markLost(here) {
+  $('finish').querySelectorAll('.lost').forEach(e => e.remove());
+  const cut = $('finish').querySelector('.cut');
+  if (!cut) return;
+  for (const c of here?.lost?.[here.keys.indexOf(JSON.stringify(p))] || []) {
+    const arc = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    arc.setAttribute('class', 'lost');
+    arc.setAttribute('d', `M${c.from}A${c.r} ${c.r} 0 0 ${c.sweep} ${c.to}`);
+    arc.setAttribute('style', 'fill:none;stroke:#d0021b;stroke-width:1.4');
+    cut.parentNode.append(arc);
+  }
+}
 function check(shots, stls) {
   if (checker) checker.terminate();
   sync();
@@ -619,11 +634,12 @@ function check(shots, stls) {
     checker.onerror = () => done('skip');
     checker.onmessage = ({ data }) => {
       if (data.error) { console.warn(data.error); return done('skip'); }
-      results.push(auditResult(shots[i].p, data.svg));
+      results.push(auditResult(shots[i].p, data.svg, shots[i].corners));
       checker.terminate();
       if (i + 1 < shots.length) return next(i + 1);
       run.worst = Math.max(...results.map(r => r.worst ?? 0));
       run.issues = results.flatMap((r, k) => r.issues.map(t => (shots.length > 1 ? `Template ${k + 1}: ` : '') + t));
+      run.lost = results.map(r => r.lost || []);
       if (results.length > 1 && !sameHoles(results[0].holes, results[1].holes)) run.issues.push('The two templates do not share screw holes.');
       console.info(`Template check: ${run.worst.toFixed(3)} mm`, run.issues);
       $('audit').dataset.worst = run.worst.toFixed(3);

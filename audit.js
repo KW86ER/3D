@@ -5,6 +5,35 @@ const LIMIT = 0.35; // mm of difference before we call it wrong
 const BAND = 1500;  // the separate results are laid out this far apart in one 2D file
 const n = v => +v.toFixed(3);
 
+// Outside corners of the finished mortise, found from the drawing's outline so new shapes are covered too.
+// A round bit and bushing always round these off, and that wood can't be put back.
+export function outsideCorners(p, drawn) {
+  const round = (p.bush_diameter - p.bit_diameter) / 2 + p.tolerance, pts = drawn.slice();
+  if (pts.length > 1 && Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) < 0.05) pts.pop();
+  const N = pts.length, at = i => pts[((i % N) + N) % N];
+  const dir = i => { const [ax, ay] = at(i), [bx, by] = at(i + 1), l = Math.hypot(bx - ax, by - ay) || 1; return [(bx - ax) / l, (by - ay) / l]; };
+  const turn = i => { const a = dir(i - 1), b = dir(i); return Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]); };
+  const way = Math.sign(pts.reduce((s, [x, y], i) => s + x * at(i + 1)[1] - at(i + 1)[0] * y, 0));
+  const against = i => turn(i) * way < -0.02, found = [];
+  let start = 0;
+  while (start < N && against(start)) start++; // don't begin in the middle of a corner
+  for (let i = start; i < start + N; i++) {
+    if (!against(i)) continue;
+    let j = i, angle = turn(i);
+    while (j + 1 < start + N && against(j + 1)) angle += turn(++j);
+    const length = (j - i) * 0.5, a = dir(i - 3), b = dir(j + 2);
+    // sharp, or drawn with the router's own rounding; a bigger radius than that is part of the design
+    if (Math.abs(angle) > 0.5 && length / Math.abs(angle) < round + 0.5) {
+      const p1 = at(i - 2), p2 = at(j + 2), den = a[0] * b[1] - a[1] * b[0];
+      const t = ((p2[0] - p1[0]) * b[1] - (p2[1] - p1[1]) * b[0]) / den;
+      const x = p1[0] + a[0] * t, y = p1[1] + a[1] * t, d = round * Math.tan(Math.abs(angle) / 2);
+      found.push({ x, y, r: round, from: [x - a[0] * d, y - a[1] * d], to: [x + b[0] * d, y + b[1] * d], sweep: angle > 0 ? 1 : 0 });
+    }
+    i = j;
+  }
+  return found;
+}
+
 // drawn: the drawing's mortise outline [[x, y], …]; x is from the mortise centre towards the fence
 export function auditSource(p, drawn) {
   const open = p.open_fence && p.story_pole, edge = p.back_set, br = p.bit_diameter / 2 - 0.01;
@@ -68,7 +97,7 @@ function gap(a, b, keep) {
   return worst;
 }
 
-export function auditResult(p, svg) {
+export function auditResult(p, svg, corners = []) {
   const [cuts, wanted, fence, stop, plate] = bands(svg), issues = [];
   const holes = (plate || []).map(box).filter(b => b.x1 - b.x0 < 10 && b.y1 - b.y0 < 10).map(b => [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]);
   if (!cuts.length || !wanted.length) return { issues: ['The bushing and bit cannot cut this window.'], worst: null, holes };
@@ -101,7 +130,10 @@ export function auditResult(p, svg) {
     const same = Math.abs(c.x1 - c.x0 - w.x1 + w.x0) <= LIMIT && Math.abs(c.y1 - c.y0 - w.y1 + w.y0) <= LIMIT;
     issues.push(`The cut differs from the drawing by up to ${worst.toFixed(2)} mm ` + (same ? '(overall size matches, so check the position and corner radii).' : `(cut ${size(c)}, drawn ${size(w)} mm).`));
   }
-  return { issues, worst, holes };
+  // corners the drawing does not warn about: confirm on the simulated cut that the wood really goes
+  const lost = corners.filter(c => Math.min(...cut.map(([x, y]) => Math.hypot(x - c.x, y - c.y))) > 0.2);
+  if (lost.length) issues.push(`${lost.length} outside corner${lost.length > 1 ? 's are' : ' is'} cut away (rounded to R ${corners[0].r.toFixed(2)} mm), marked red on the drawing.`);
+  return { issues, worst, holes, lost };
 }
 
 // two-step templates must share screw holes, or the second pocket lands in the wrong place
