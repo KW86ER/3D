@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { STLLoader } from './vendor/STLLoader.js';
 import { encode, decode } from './share.js';
-import { SIZES, CORNERS, START, PLATES, EDGE_TYPES, EDGE_CORNERS, BEVEL, STRIKES, LIP_BEHIND, PULLS, PRINTERS, HINGES, pockets, setback, isLock, isTwoStep, NO_OVERRIDES, apply } from './presets.js';
+import { SIZES, CORNERS, START, PLATES, EDGE_TYPES, EDGE_CORNERS, BEVEL, STRIKES, LIP_BEHIND, PULLS, PRINTERS, HINGES, bedEnd, pockets, setback, isLock, isTwoStep, NO_OVERRIDES, apply } from './presets.js';
 import { auditSource, auditResult, sameHoles } from './audit.js';
 import { logEvent } from './log.js';
 
@@ -167,14 +167,16 @@ const radius = k => Math.max(wanted(k), p.bit_diameter / 2 - p.clearance);
 
 function derive() {
   const o = (p.bush_diameter - p.bit_diameter) / 2 + p.tolerance + p.clearance;
-  const d = { o, w: p.width + 2 * o, h: p.height + 2 * o, r: p.inside_radius + o,
-    half: p.template_length ? p.template_length / 2 : p.height / 2 + (p.end_face || p.template_face) + o, fence: p.back_set + (p.story_pole ? p.story_width : 0) };
+  // no window: a solid blank, sized as if for the default flush pull
+  const blank = !(p.width > 0 && p.height > 0), W = blank ? START.pw : p.width, H = blank ? START.ph : p.height;
+  const d = { o, blank, w: W + 2 * o, h: H + 2 * o, r: p.inside_radius + o,
+    half: p.template_length ? p.template_length / 2 : H / 2 + (p.end_face || p.template_face) + o, fence: p.back_set + (p.story_pole ? p.story_width : 0) };
   d.open = p.open_fence && p.story_pole;
   d.xr = d.open ? d.fence : d.w / 2; // fence-side edge of the window
   // T-strike blocks: where the body of the T ends and the half height of the lip window
   d.neck = d.open && p.neck > 0 && p.neck < p.height && p.neck_depth > 0
     ? { x: p.back_set - p.neck_depth + o, y: p.neck / 2 + o, r: Math.min(radius('inside_radius') + o, (p.height - p.neck) / 2) } : null;
-  d.step = p.step_pos ? p.step_pos + p.jamb_clearance - p.back_set - (p.double_stop ? p.tolerance : 0) : p.width / 2 + p.template_face + o;
+  d.step = p.step_pos ? p.step_pos + p.jamb_clearance - p.back_set - (p.double_stop ? p.tolerance : 0) : W / 2 + p.template_face + o;
   d.stepFar = p.back_set + p.jamb_clearance - p.tolerance; // second stop on a split jamb
   d.rabbet = !p.dados && p.rabbet_depth > 0;
   d.depth = d.rabbet ? p.rabbet_depth + p.tolerance : 0;
@@ -192,14 +194,14 @@ function problem(d) {
     if (!(q.ta > 0 && q.tb > 0 && q.td > 0)) return 'Enter the strike body width, height and lip height.';
     if (q.td >= q.tb) return 'Lip height must be less than the strike height.';
   }
-  const zeroOk = ['tolerance', 'clearance', 'jamb_clearance', 'rabbet_depth', 'fence_depth', 'neck', 'neck_depth', ...AUTO];
+  const zeroOk = [...(q.cat === 'cu' ? ['width', 'height'] : []), 'tolerance', 'clearance', 'jamb_clearance', 'rabbet_depth', 'fence_depth', 'neck', 'neck_depth', ...AUTO];
   if (Object.entries(p).some(([k, v]) => typeof v === 'number' && !SIGNED.includes(k) && !(v > 0) && !(v === 0 && zeroOk.includes(k)))) return 'Values must be positive (fence depth, stop height and clearance may be 0).';
   const n = v => `${show(v)} ${unit === 1 ? 'mm' : 'in'}`;
   if (Object.values(p).some(v => v > 1000)) return 'Values must be 1000 mm or less.';
   if (Math.abs(p.fence_bevel) > 5) return 'Fence bevel must be between -5 and 5 degrees.';
   if (p.bush_diameter <= p.bit_diameter) return 'Bushing must be larger than the bit.';
   const [a, b, c, e] = RADII.map(radius), over = (x, y) => x + y > 0.01;
-  if (over(a + b - p.width, 0) || over(c + e - p.width, 0) || over(a + c - p.height, 0) || over(b + e - p.height, 0)) return 'Two neighbouring corner radii are too large for that side of the mortise.';
+  if (!d.blank && (over(a + b - p.width, 0) || over(c + e - p.width, 0) || over(a + c - p.height, 0) || over(b + e - p.height, 0))) return 'Two neighbouring corner radii are too large for that side of the mortise.';
   if (isHidden() && pockets(q).deep >= pockets(q).shallow) return 'The deep pocket must be shorter than the shallow pocket.';
   const end = Math.max(6, p.dados ? 19.05 : 0, p.face_screws ? 13.7 + p.head_diameter / 2 : 0);
   if (d.half - d.h / 2 < end - 0.01) return p.template_length
@@ -256,15 +258,15 @@ function section(d, f, dim) {
   const { left: L, right: R } = d, T = p.template_thick, D = p.fence_depth, F = d.fence, W = d.w / 2, k = lean();
   const poly = pts => `<polygon points="${pts.map(q => q.join(',')).join(' ')}"/>`;
   const rd = d.depth;
-  const farPart = d.rabbet ? [[L, -T], [-W, -T], [-W, 0], [-d.step, 0], [-d.step, -rd], [L, -rd]] : [[L, -T], [-W, -T], [-W, 0], [L, 0]];
+  const farPart = d.blank ? [[L, -T], [R, -T], [R, 0], [L, 0]] : d.rabbet ? [[L, -T], [-W, -T], [-W, 0], [-d.step, 0], [-d.step, -rd], [L, -rd]] : [[L, -T], [-W, -T], [-W, 0], [L, 0]];
   const pole = p.story_pole ? 38.1 : 0, low = Math.max(D, pole), [x0, width] = span(d, f); // pole shown 1.5in long
   const top = Math.max(T + 4 * f, T / 2 + 10 * f), bottom = Math.max(low + 5 * f, low / 2 + 9 * f); // room for rotated labels
   $('section').setAttribute('viewBox', `${x0} ${-top} ${width} ${top + bottom}`);
   $('section').innerHTML = `<g fill="#e8d3a6" stroke="#17252b" stroke-width="${f / 8}">
-    ${poly(farPart)}${poly(p.double_stop && rd ? [[d.xr, -T], [R, -T], [R, -rd], [d.stepFar, -rd], [d.stepFar, 0], [d.xr, 0]] : [[d.xr, -T], [R, -T], [R, 0], [d.xr, 0]])}
+    ${poly(farPart)}${d.blank ? '' : poly(p.double_stop && rd ? [[d.xr, -T], [R, -T], [R, -rd], [d.stepFar, -rd], [d.stepFar, 0], [d.xr, 0]] : [[d.xr, -T], [R, -T], [R, 0], [d.xr, 0]])}
     ${pole ? `<rect x="${F - p.story_width}" y="0" width="${p.story_width}" height="${pole}" fill="#c5ac95" fill-opacity=".25" stroke="#a98763" stroke-opacity=".85" stroke-dasharray="${f / 2}"/><text transform="translate(${F - p.story_width / 2} ${pole / 2}) rotate(-90)" text-anchor="middle" dominant-baseline="central" stroke="none" style="fill:#a08466" font-size="${Math.min(f * 1.2, p.story_width * 0.8)}">${unit === 1 ? `${show(p.story_width)} mm` : frac(p.story_width)}</text>` : ''}
     ${D ? poly([[F, 0], [R, 0], [R - k, D], [F - k, D]]) : ''}
-    ${p.dados ? `<path d="M${L} ${-T + 10.7}H${-W}M${W} ${-T + 10.7}H${R}" stroke-dasharray="${f / 2}"/>` : ''}</g>
+    ${p.dados ? `<path d="${d.blank ? `M${L} ${-T + 10.7}H${R}` : `M${L} ${-T + 10.7}H${-W}M${W} ${-T + 10.7}H${R}`}" stroke-dasharray="${f / 2}"/>` : ''}</g>
     <g stroke-width="${f / 10}" font-size="${f * 1.2}" text-anchor="middle" fill="#17252b">
     ${dim(L - (rd ? 4.6 : 2) * f, -T, L - (rd ? 4.6 : 2) * f, 0, 'Template thickness')}
     ${rd ? dim(L - 1.4 * f, -rd, L - 1.4 * f, 0, 'Stop height') + dim(L, -T - 2.4 * f, -d.step, -T - 2.4 * f, 'Stop overhang') : ''}
@@ -446,7 +448,7 @@ function draw(d) {
   $('drawing').innerHTML = `<defs><marker id="a" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="6" markerHeight="6"><path d="M4 0V8M1 4H7" stroke="#b8431f"/></marker><marker id="p" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6"><path d="M0 1L7 4L0 7Z" fill="#9a7550"/></marker></defs>
     ${past ? rect(d.fence - p.story_width, -H - past, p.story_width, 2 * (H + past), `fill="#c5ac95" fill-opacity=".19" stroke="#a98763" stroke-opacity=".8" stroke-width="${f / 10}" stroke-dasharray="${f / 2}"`) : ''}
     <g fill="none" stroke="#17252b" stroke-width="${f / 8}" vector-effect="non-scaling-stroke">
-    ${rect(L, -H, R - L, 2 * H)}<path d="${windowPath(d)}"/>
+    ${rect(L, -H, R - L, 2 * H)}${d.blank ? '' : `<path d="${windowPath(d)}"/>`}
     ${p.fence_depth ? rect(d.fence, -H, p.template_thick, 2 * H, `stroke-dasharray="${f / 2}"`) : ''}
     ${d.rabbet ? `<path d="M${-d.step} ${-H}V${H}${p.double_stop ? `M${d.stepFar} ${-H}V${H}` : ''}" stroke-dasharray="${f / 2}"/>` : ''}
     ${p.face_screws ? [-1, 1].map(i => `<circle cx="${p.screw_x}" cy="${i * (H - 12.7)}" r="${p.head_diameter / 2}"/>`).join('') : ''}
@@ -455,16 +457,16 @@ function draw(d) {
     <g stroke-width="${f / 10}" font-size="${f * 1.2}" text-anchor="middle" fill="#17252b">
     ${dim(L, -H - 2 * f, R, -H - 2 * f, 'Overall')}
     ${dim(L - 2 * f, -H, L - 2 * f, H, 'Overall')}
-    ${dim(-d.w / 2, d.neck ? d.neck.y / 2 : d.h / 4, d.xr, d.neck ? d.neck.y / 2 : d.h / 4, '')}
-    ${dim(-d.w / 4, -d.h / 2, -d.w / 4, d.h / 2, '')}
-    ${corners(d, f)}
+    ${d.blank ? '' : dim(-d.w / 2, d.neck ? d.neck.y / 2 : d.h / 4, d.xr, d.neck ? d.neck.y / 2 : d.h / 4, '')
+      + dim(-d.w / 4, -d.h / 2, -d.w / 4, d.h / 2, '') + corners(d, f)}
     ${p.double_stop ? dim(-d.step, H + 2 * f, d.stepFar, H + 2 * f, 'Centre width') : dim(0, H + 2 * f, d.fence, H + 2 * f, p.story_pole ? 'Backset + backer' : 'Backset')
       + dim(-d.step, H + 5.4 * f, d.fence, H + 5.4 * f, p.step_pos ? 'Fence to stop' : 'Template inside width')}</g>
     ${past ? callout(d, d.fence - p.story_width - 2.5 * f, -H - 5.8 * f, d.fence - p.story_width, f) : ''}`;
   section(d, f, dim);
-  if (isHidden()) hiddenDiagram(f, dim); else if (q.cat === 'de') edgeDiagram(f, dim); else if (q.cat === 'st') strikeDiagram(f, dim); else if (m) hingeDiagram(f, dim); else finished(d, f, dim);
+  $('finish').style.display = d.blank ? 'none' : '';
+  if (d.blank) $('finish').innerHTML = ''; else if (isHidden()) hiddenDiagram(f, dim); else if (q.cat === 'de') edgeDiagram(f, dim); else if (q.cat === 'st') strikeDiagram(f, dim); else if (m) hingeDiagram(f, dim); else finished(d, f, dim);
   const u = unit === 1 ? 'mm' : 'in';
-  $('info').innerHTML = `<b>Mortise size:</b> ${show(d.open ? p.back_set + p.width / 2 + p.clearance : p.width + 2 * p.clearance)} × ${show(p.height + 2 * p.clearance)} ${u}, corner radius ${[...new Set(RADII.map(k => show(radius(k) + p.clearance)))].join(' / ')}<br>
+  $('info').innerHTML = d.blank ? `<b>Blank template:</b> no window yet. Enter a mortise width and length to cut one.<br>${printSize(R - L + Math.max(0, -lean()), 2 * H, u)}` : `<b>Mortise size:</b> ${show(d.open ? p.back_set + p.width / 2 + p.clearance : p.width + 2 * p.clearance)} × ${show(p.height + 2 * p.clearance)} ${u}, corner radius ${[...new Set(RADII.map(k => show(radius(k) + p.clearance)))].join(' / ')}<br>
     ${d.open || p.double_stop ? '' : `<b>Mortise to fence:</b> ${show(p.back_set - p.width / 2)} ${u}${p.back_set - p.width / 2 < 3.99 ? ' <span style="color:#a11">(under 4 mm: fragile)</span>' : ''}<br>`}
     ${d.rabbet ? `<b>Stop overhang:</b> ${show(p.ledge_width)} ${u}, ${show(p.template_thick - d.depth)} thick<br>` : ''}
     ${printSize(R - L + Math.max(0, -lean()), 2 * H, u)}${isHidden() ? routeNote(u) : ''}`;
@@ -474,6 +476,12 @@ function update() {
   if (worker) { worker.terminate(); worker = null; }
   stl = null; $('dl').disabled = true; if (mesh) mesh.visible = false; if (grid) grid.visible = false;
   m = q.cat === 'hi' && !isHidden() ? measure() : null;
+  // keep a custom template on the printer bed as its window changes
+  if (q.cat === 'cu' && p.end_face === autoEnd) {
+    autoEnd = p.end_face = bedEnd(q, p, p.height > 0 ? p.height : START.ph, 25);
+    if (base) base.end_face = autoEnd;
+    const el = $('form').elements.end_face; if (el && el !== document.activeElement) el.value = show(p.end_face);
+  }
   const d = derive(), err = q.cat ? problem(d) : 'Choose a category to start.';
   lock(); $('msg').textContent = err;
   if ($('lockLen')) $('lockLen').textContent = p.template_length ? 'Unlock length' : 'Lock current length';
@@ -562,7 +570,7 @@ function outline() {
 function snapshot(jobs) {
   const keep = { ...p }, pocket = q.pocket, first = jobs.length > 1 ? pocket : null;
   let shots = null;
-  try { shots = jobs.map((job, i) => {
+  if (!derive().blank) try { shots = jobs.map((job, i) => {
     Object.assign(p, job);
     if (first) q.pocket = i ? (first === 'deep' ? 'shallow' : 'deep') : first;
     draw(derive());
@@ -649,7 +657,7 @@ $('gen').onclick = async () => {
         stl = done[0];
         $('gen').disabled = false; $('gen').textContent = 'Generate STL'; $('dl').disabled = false;
         preview();
-        if (shots) check(shots, done);
+        if (shots && !derive().blank) check(shots, done);
       };
       worker.postMessage({ source, params: jobs[i] });
     };
@@ -673,7 +681,7 @@ $('type').onchange = e => {
   if (q.cat === 'hi') { q.htype = e.target.value; Object.assign(q, NO_OVERRIDES); FIELDS.forEach(f => { if (!SHOP.includes(f[0])) p[f[0]] = f[2]; }); Object.assign(p, HIDDEN); usePreset(); buildForm(); update(); sync(); return; }
   if (q.cat === 'st') { q.strike = e.target.value; q.corner = cornerFor(); usePreset(KEEP.filter(x => !['fence_bevel', 'story_pole', 'open_fence'].includes(x))); buildForm(); update(); sync(); return; }
   if (q.cat !== 'de') return; q.type = e.target.value; q.plate = Object.keys(PLATES).find(k => PLATES[k].type === q.type); q.bevel = BEVEL[q.type]; q.corner = cornerFor(); usePreset(plateKeep().filter(x => x !== 'fence_bevel')); buildForm(); update(); sync(); };
-$('cat').onchange = e => { q.cat = e.target.value; Object.assign(q, NO_OVERRIDES); q.pocket = 'shallow'; q.corner = cornerFor(); q.bevel = BEVEL[q.type]; FIELDS.forEach(f => { if (!SHOP.includes(f[0])) p[f[0]] = f[2]; }); Object.assign(p, HIDDEN); usePreset(); buildForm(); update(); sync2(); };
+$('cat').onchange = e => { q.cat = e.target.value; Object.assign(q, NO_OVERRIDES); q.pocket = 'shallow'; q.corner = cornerFor(); q.bevel = BEVEL[q.type]; FIELDS.forEach(f => { if (!SHOP.includes(f[0])) p[f[0]] = f[2]; }); Object.assign(p, HIDDEN); if (q.cat === 'cu') makeBlank(); usePreset(); if (q.cat === 'cu') base = { ...p }; buildForm(); update(); sync2(); };
 // a different plate size changes how much clamp room fits, so the end length is worked out again
 const plateKeep = () => KEEP.filter(x => x !== 'end_face');
 $('shop').oninput = e => {
@@ -721,8 +729,22 @@ $('units').onchange = e => {
 // Share links: the address bar follows your edits; an opened link is left as-is until you change something.
 const sync = () => { $('linknote').textContent = ''; history.replaceState(null, '', encode(p, unit, q)); };
 
+// a flush pull template with the window left out
+function makeBlank() {
+  const shop = SHOP.map(k => [k, p[k]]);
+  apply({ ...q, cat: 'fp', corner: 0 }, p);
+  shop.forEach(([k, v]) => p[k] = v);
+  Object.assign(p, { width: 0, height: 0, inside_radius: START.corner });
+  autoEnd = p.end_face;
+}
+let autoEnd = null; // the custom plate's end length, while it is still ours to adjust
+
+let opened = false;
 function loadLink() {
-  const link = decode(location.hash);
+  const link = decode(location.hash), first = !opened && !link;
+  opened = true;
+  // first visit without a shared link: open on a hidden hinge, to show what the app does
+  if (first) Object.assign(q, { cat: 'hi', htype: 'hidden' });
   if (link) {
     FIELDS.forEach(f => p[f[0]] = f[2]); // settings newer than the link keep their defaults
     Object.assign(p, HIDDEN);
@@ -732,8 +754,10 @@ function loadLink() {
     unit = link.unit; $('units').value = String(unit);
   }
   base = null;
-  if (isPreset()) { base = { ...p }; apply(q, base); } // keep the link's values; just note the preset's
+  if (first) usePreset();
+  else if (isPreset()) { base = { ...p }; apply(q, base); } // keep the link's values; just note the preset's
   buildForm(); update();
+  if (first && !$('gen').disabled) $('gen').click(); // show the 3D model straight away
   $('linknote').textContent = link ? link.warning : '';
   if (link && extras().some(changed)) $('adv').open = true; // never hide loaded settings
 }

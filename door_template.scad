@@ -7,6 +7,11 @@ width          = 76.2;      // Inside width of hollow
 height         = 152.4;     // Inside height of hollow
 inside_radius  = 15.875;      // Radius for inside fillets on hollow corners
 
+// A width or height of 0 leaves a solid blank, sized as if for this window
+blank_width    = 44.45;
+blank_height   = 101.6;
+has_window     = width > 0 && height > 0;
+
 // Template (bearing surface) parameters
 template_face    = 38.1;    // Material thickness around hollow on all sides
 template_thick   = 19.05;   // Thickness of the template along Z axis
@@ -86,10 +91,10 @@ hollow_fillet_radius = inside_radius + bit_offset;
 
 half_template_height = template_length > 0
     ? template_length / 2
-    : height / 2 + (end_face > 0 ? end_face : template_face) + bit_offset;
+    : (has_window ? height : blank_height) / 2 + (end_face > 0 ? end_face : template_face) + bit_offset;
 
 // Fence-to-stop = door thickness + jamb clearance - print clearance (+ story pole)
-step_x = step_pos > 0 ? step_pos + jamb_clearance - back_set - (double_stop ? tolerance : 0) : width / 2 + template_face + bit_offset;
+step_x = step_pos > 0 ? step_pos + jamb_clearance - back_set - (double_stop ? tolerance : 0) : (has_window ? width : blank_width) / 2 + template_face + bit_offset;
 step_far = back_set + jamb_clearance - tolerance; // second stop, only with double_stop
 rabbet = !dados && rabbet_depth > 0;
 step_depth = rabbet ? rabbet_depth + tolerance : 0;
@@ -177,9 +182,10 @@ module router_template() {
         translate([left_x, -half_template_height, 0])
             cube([right_x - left_x, template_height, template_thick]);
 
-        translate([0, 0, -1])
-            linear_extrude(height = template_thick + 2)
-                hollow_with_fillet();
+        if (has_window)
+            translate([0, 0, -1])
+                linear_extrude(height = template_thick + 2)
+                    hollow_with_fillet();
 
         if (dados)
             for (y = [half_template_height - 19.05, -half_template_height + 6.35])
@@ -202,10 +208,12 @@ module router_template() {
             }
 
         // Upright centre V grooves in the mortise walls, from the routed surface up
-        if (!open_side) translate([width / 2 + bit_offset, 0, 0]) v_mark(-90);
-        translate([-(width / 2 + bit_offset), 0, 0]) v_mark(90);
-        translate([0, height / 2 + bit_offset, 0]) v_mark(0);
-        translate([0, -(height / 2 + bit_offset), 0]) v_mark(180);
+        if (has_window) {
+            if (!open_side) translate([width / 2 + bit_offset, 0, 0]) v_mark(-90);
+            translate([-(width / 2 + bit_offset), 0, 0]) v_mark(90);
+            translate([0, height / 2 + bit_offset, 0]) v_mark(0);
+            translate([0, -(height / 2 + bit_offset), 0]) v_mark(180);
+        }
 
         // Far edge (under the overhang if there is one)
         translate([left_x, 0, step_depth]) v_mark(-90);

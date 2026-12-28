@@ -59,7 +59,7 @@ export const PRINTERS = Object.fromEntries([
 ].map(([k, brand, name, x, y]) => [k, { brand, name, x, y }]));
 
 // End length for clamps: as long as the plate allows, between `min` and END_CLAMP
-const bedEnd = (q, p, length, min) => {
+export const bedEnd = (q, p, length, min) => {
   const o = (p.bush_diameter - p.bit_diameter) / 2 + p.tolerance;
   return Math.max(min, Math.min(END_CLAMP, Math.floor((Math.max(q.bed_x, q.bed_y) - 4 - length) / 2 - o)));
 };
