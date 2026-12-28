@@ -43,6 +43,9 @@ fence_bevel      = 0;
 mark_height      = 6;
 mark_depth       = 2;       // 90 degree V, so the mouth is twice this
 
+// Engraved on the top face above the fence, e.g. "DHD 12.7/15.88" (blank = none)
+label            = "";
+
 // Split jamb: a stop on both sides of the door, so a step on each side and no fence
 double_stop      = false;
 
@@ -177,10 +180,56 @@ module v_mark(angle) {
                 polygon([[-mark_depth - 0.5, -0.5], [mark_depth + 0.5, -0.5], [0, mark_depth]]);
 }
 
+// Single-stroke lettering on a 4 x 6 grid, so no font is needed
+glyph_keys = "0123456789./-|DH";
+glyphs = [
+    [[[1,0],[0,1],[0,5],[1,6],[3,6],[4,5],[4,1],[3,0],[1,0]]],
+    [[[1,5],[2,6],[2,0]], [[1,0],[3,0]]],
+    [[[0,5],[1,6],[3,6],[4,5],[4,4],[0,0],[4,0]]],
+    [[[0,6],[4,6],[2,3.5],[3,3.5],[4,2.5],[4,1],[3,0],[1,0],[0,1]]],
+    [[[3,0],[3,6],[0,2],[4,2]]],
+    [[[4,6],[0,6],[0,3.5],[3,3.5],[4,2.5],[4,1],[3,0],[0,0]]],
+    [[[3,6],[1,6],[0,4],[0,1],[1,0],[3,0],[4,1],[4,2.5],[3,3.5],[0,3.5]]],
+    [[[0,6],[4,6],[1.5,0]]],
+    [[[1,3],[0,4],[0,5],[1,6],[3,6],[4,5],[4,4],[3,3],[1,3],[0,2],[0,1],[1,0],[3,0],[4,1],[4,2],[3,3]]],
+    [[[1,0],[3,0],[4,2],[4,5],[3,6],[1,6],[0,5],[0,3.5],[1,2.5],[4,2.5]]],
+    [[[2,0],[2,0.01]]],
+    [[[0,0],[4,6]]],
+    [[[1,3],[3,3]]],
+    [[[2,-0.5],[2,6.5]]],
+    [[[0,0],[0,6],[2.5,6],[4,4.5],[4,1.5],[2.5,0],[0,0]]],
+    [[[0,0],[0,6]], [[4,0],[4,6]], [[0,3],[4,3]]]
+];
+
+module lettering(s) {
+    for (i = [0 : len(s) - 1]) {
+        k = search(s[i], glyph_keys);
+        if (len(k) > 0)
+            for (line = glyphs[k[0]], j = [0 : len(line) - 2])
+                translate([i * 5.5, 0]) hull() {
+                    translate(line[j]) circle(d = 1, $fn = 12);
+                    translate(line[j + 1]) circle(d = 1, $fn = 12);
+                }
+    }
+}
+
+// runs along the solid strip above the fence (or over the far stop on a split jamb)
+module label_cut() {
+    w = len(label) * 5.5 - 1.5;
+    fit = min(1, (template_height - 46) / w); // clear of the end screws and clamp slots
+    x = double_stop ? (step_far + right_x) / 2 : fence_x + fence_thickness / 2;
+    translate([x, 0, template_thick - 0.8])
+        rotate([0, 0, -90]) // reads upright in the preview
+            linear_extrude(height = 2)
+                scale(fit) translate([-w / 2, -3]) lettering(label);
+}
+
 module router_template() {
     difference() {
         translate([left_x, -half_template_height, 0])
             cube([right_x - left_x, template_height, template_thick]);
+
+        if (len(label) > 0 && (!double_stop || right_x - step_far > 8)) label_cut();
 
         if (has_window)
             translate([0, 0, -1])

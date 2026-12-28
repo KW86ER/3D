@@ -422,6 +422,12 @@ function diagonal(x, y) {
 }
 // either way round on the plate; a warning only, the STL can still be made
 function printSize(x, y, u) {
+  const warn = !(x <= q.bed_x + 0.01 && y <= q.bed_y + 0.01) && !(y <= q.bed_x + 0.01 && x <= q.bed_y + 0.01);
+  $('bedwarn').hidden = !warn;
+  if (warn) {
+    const a = diagonal(x, y);
+    $('bedwarn').innerHTML = `<b>Too big for your print bed</b><br>Template ${show(x)} × ${show(y)} ${u}, bed ${show(q.bed_x)} × ${show(q.bed_y)} ${u}.${a ? ` Fits diagonally: turn it ${a}°.` : ''}`;
+  }
   const size = `<b>Print size:</b> ${show(x)} × ${show(y)} × ${show(p.template_thick + p.fence_depth)} ${u}`;
   const fits = (a, b) => a <= q.bed_x + 0.01 && b <= q.bed_y + 0.01;
   if (fits(x, y)) return size;
@@ -489,6 +495,7 @@ function update() {
   const tight = RADII.some(k => wanted(k) + p.clearance < p.bit_diameter / 2 - 0.01);
   $('warn').textContent = [p.dados && p.rabbet_depth > 0 ? 'Stop step unavailable with clamp slots on. The stop overhang is removed; turn clamp slots off to use it.' : '',
     tight ? `Corners smaller than the bit are cut at the bit radius (${show(p.bit_diameter / 2)} ${unit === 1 ? 'mm' : 'in'}). Chisel them to finish.` : ''].filter(Boolean).join(' '); $('gen').disabled = !!err; $('gen').textContent = 'Generate STL';
+  $('bedwarn').hidden = true;
   if (!err) draw(d); else { $('finish').innerHTML = ''; $('section').innerHTML = ''; $('drawing').innerHTML = ''; $('info').textContent = ''; }
   if (isHidden()) {
     const h = pockets(q);
@@ -659,11 +666,16 @@ $('gen').onclick = async () => {
         preview();
         if (shots && !derive().blank) check(shots, done);
       };
-      worker.postMessage({ source, params: jobs[i] });
+      worker.postMessage({ source, params: { ...jobs[i], label: JSON.stringify(markText()) } });
     };
     run(0);
   } catch (e) { fail(e.message); }
 };
+// engraved on the template so it is never used with the wrong bit or bushing
+function markText() {
+  const size = v => (unit === 1 ? show(v) : frac(v).replace('"', ''));
+  return `DHD ${size(p.bit_diameter)}${unit === 1 ? '/' : ' | '}${size(p.bush_diameter)}`;
+}
 $('dl').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([stl], { type: 'model/stl' }));
@@ -720,11 +732,7 @@ $('steps').onclick = e => {
   q.pocket = step; usePreset([...plateKeep(), ...overridden()]); buildForm(); update(); sync();
 };
 $('units').onchange = e => {
-  unit = +e.target.value; buildForm(); sync();
-  // relabel the drawings without discarding a generated STL
-  const d = derive(), err = q.cat ? problem(d) : 'Choose a category to start.';
-  $('msg').textContent = err; if (!err) draw(d);
-  showLength();
+  unit = +e.target.value; cache.clear(); buildForm(); update(); sync(); // the engraving follows the units
 };
 // Share links: the address bar follows your edits; an opened link is left as-is until you change something.
 const sync = () => { $('linknote').textContent = ''; history.replaceState(null, '', encode(p, unit, q)); };
