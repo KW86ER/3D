@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { STLLoader } from './vendor/STLLoader.js';
 import { encode, decode } from './share.js';
+import { track } from './analytics.js';
 import {
   SIZES,
   CORNERS,
@@ -1379,9 +1380,11 @@ function downloadStl() {
   a.href = URL.createObjectURL(new Blob([stl], { type: 'model/stl' }));
   a.download = `${fileName()}.stl`;
   a.click();
+  track('stl_download', { design: fileName() });
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 $('dl').onclick = () => agreed(downloadStl);
+document.querySelector('.coffee').addEventListener('click', () => track('coffee_click'));
 const sync2 = () => sync();
 // Downloads ask you to accept the terms once per browser, and again if the terms change. Never in a share link.
 const TERMS = '1';
@@ -1596,6 +1599,7 @@ async function savePdf() {
   a.href = URL.createObjectURL(makePdf(blocks));
   a.download = `${fileName().replace(/_[12]-(shallow|deep)-pocket$|_(1-shallow|2-deep)-pocket$/, '')}_check-sheet.pdf`;
   a.click();
+  track('pdf_download', { design: fileName() });
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 $('pdf').onclick = () => agreed(savePdf);
