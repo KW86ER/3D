@@ -31,7 +31,7 @@ export const VERSIONS = {
 
 const round = n => +n.toFixed(4);
 
-export const QUICK = { c: 'cat', hs: 'size', da: 'door', cr: 'corner', db: 'back', lw: 'recess', sg: 'stop', ty: 'type', pl: 'plate', bv: 'bevel', st: 'strike', ta: 'ta', tb: 'tb', td: 'td', sb: 'sb', lb: 'lb', dp: 'depth', fu: 'pull', pw: 'pw', ph: 'ph', pb: 'pb', pr: 'printer', bx: 'bed_x', by: 'bed_y', ht: 'htype', hm: 'hmodel', ps: 'pocket', mw: 'hw', md: 'hdw', rd: 'hdr', ls: 'hl', ld: 'hd', rr: 'hr', hb: 'hbs', hg: 'hstop', zs: 'hds', zd: 'hdd', hp: 'hsp' };
+export const QUICK = { c: 'cat', hs: 'size', da: 'door', cr: 'corner', db: 'back', lw: 'recess', sg: 'stop', ty: 'type', pl: 'plate', bv: 'bevel', st: 'strike', ta: 'ta', tb: 'tb', td: 'td', sb: 'sb', lb: 'lb', dp: 'depth', fu: 'pull', pw: 'pw', ph: 'ph', pb: 'pb', pr: 'printer', bx: 'bed_x', by: 'bed_y', ht: 'htype', hm: 'hmodel', ps: 'pocket', mw: 'hw', md: 'hdw', rd: 'hdr', ls: 'hl', ld: 'hd', rr: 'hr', hb: 'hbs', hg: 'hstop', zs: 'hds', zd: 'hdd', hp: 'hsp', ch: 'chisel' };
 
 export function encode(p, unit, quick) {
   const base = VERSIONS[LATEST], q = new URLSearchParams({ v: LATEST });

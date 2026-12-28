@@ -340,7 +340,7 @@ function strikeDiagram(f, dim) {
   const left = -p.width / 2 - c, right = d.open ? edge : p.width / 2 + c, H = p.height / 2 + c, top = -H - 3 * f, bottom = H + 3 * f;
   const r = Math.min(radius('r_top_far') + c, d.open && !d.neck ? Math.min(right - left, H) : (right - left) / 2);
   const xs = d.neck ? edge - p.neck_depth + c : right, yn = d.neck ? p.neck / 2 + c : H, rs = Math.min(r, H - yn);
-  const nr = d.neck ? (p.bush_diameter - p.bit_diameter) / 2 + p.tolerance : 0;
+  const nr = d.neck ? (p.bush_diameter - p.bit_diameter) / 2 + p.tolerance : 0, chisel = d.neck && q.chisel;
   const open = d.neck
     ? `M${edge} ${-yn}H${xs + nr}A${nr} ${nr} 0 0 1 ${xs} ${-yn - nr}V${-H + rs}A${rs} ${rs} 0 0 0 ${xs - rs} ${-H}H${left + r}A${r} ${r} 0 0 0 ${left} ${-H + r}V${H - r}A${r} ${r} 0 0 0 ${left + r} ${H}H${xs - rs}A${rs} ${rs} 0 0 0 ${xs} ${H - rs}V${yn + nr}A${nr} ${nr} 0 0 1 ${xs + nr} ${yn}H${edge}`
     : `M${edge} ${-H}H${left + r}A${r} ${r} 0 0 0 ${left} ${-H + r}V${H - r}A${r} ${r} 0 0 0 ${left + r} ${H}H${edge}`;
@@ -353,17 +353,18 @@ function strikeDiagram(f, dim) {
   $('finish').innerHTML = `<rect x="${face}" y="${top}" width="${A}" height="${bottom - top}" fill="#e8d3a6" opacity=".35"/>
     <path d="${shape}" style="fill:var(--panel)"/>
     <g fill="none" stroke="#17252b" stroke-width="${f / 8}"><path class="cut" d="${shape}"/><path d="M${face} ${top}V${bottom}${edgeLine}"/>
-    ${d.neck ? `<path d="M${xs + nr} ${-yn}A${nr} ${nr} 0 0 1 ${xs} ${-yn - nr}M${xs} ${yn + nr}A${nr} ${nr} 0 0 1 ${xs + nr} ${yn}" stroke="#d0021b" stroke-width="${f / 2.5}" stroke-linecap="round"/>` : ''}
+    ${chisel ? `<path d="M${xs} ${-yn - nr}H${edge}M${xs} ${yn + nr}H${edge}" stroke="#d0021b" stroke-width="${f / 5}" stroke-dasharray="${f / 2} ${f / 4}"/>` : ''}
+    ${d.neck && !chisel ? `<path d="M${xs + nr} ${-yn}A${nr} ${nr} 0 0 1 ${xs} ${-yn - nr}M${xs} ${yn + nr}A${nr} ${nr} 0 0 1 ${xs + nr} ${yn}" stroke="#d0021b" stroke-width="${f / 2.5}" stroke-linecap="round"/>` : ''}
     ${jamb ? `<path d="M${stop} ${top}V${bottom}${p.double_stop ? `M${edge + p.jamb_clearance} ${top}V${bottom}` : ''}" stroke-dasharray="${f / 2}"/>` : ''}</g>
     <g stroke-width="${f / 10}" font-size="${f * 1.2}" text-anchor="middle" fill="#17252b">
     <text x="0" y="${top - (head - 2) * f}" font-weight="bold">Finished strike mortise</text>
     ${fromCentre(cx, [face, edge], top - 0.8 * f, -H, f, dim)}${jamb ? fromCentre(cx, [stop], top - 3.6 * f, -H, f, dim) : ''}
     <text x="${left + r + 2.5 * f}" y="${-H + Math.max(r, 1.5 * f)}">R ${frac(r)}</text>
-    ${d.neck ? `<text x="${xs + 2.8 * f}" y="${-yn - 0.8 * f}" style="fill:#d0021b" font-weight="bold">R ${frac(nr)}</text>` : ''}
+    ${d.neck && !chisel ? `<text x="${xs + 2.8 * f}" y="${-yn - 0.8 * f}" style="fill:#d0021b" font-weight="bold">R ${frac(nr)}</text>` : ''}
     ${dim(left + 0.3 * (xs - left), -H, left + 0.3 * (xs - left), H, 'Height', frac)}
-    ${d.neck ? dim(left + 0.75 * (xs - left), -yn, left + 0.75 * (xs - left), yn, 'Lip height', frac) : ''}
+    ${d.neck ? dim(left + 0.75 * (xs - left), chisel ? -yn - nr : -yn, left + 0.75 * (xs - left), chisel ? yn + nr : yn, 'Lip height', frac) : ''}
     ${rows.map(([a, b, t], i) => dim(a, bottom + (i * 3.4 + 1.6) * f, b, bottom + (i * 3.4 + 1.6) * f, t, frac)).join('')}
-    ${d.neck ? `<text x="${(face + edge) / 2}" y="${bottom + (rows.length * 3.4 + 2.6) * f}" style="fill:#d0021b" font-weight="bold">Red corners are cut away for good</text>` : ''}</g>`;
+    ${d.neck ? `<text x="${(face + edge) / 2}" y="${bottom + (rows.length * 3.4 + 2.6) * f}" style="fill:#d0021b" font-weight="bold">${chisel ? `Router leaves ${frac(2 * yn)}. Chisel to the red lines.` : 'Red corners are cut away for good'}</text>` : ''}</g>`;
 }
 
 // Door edge with both pockets: the one this template cuts is solid, the other dashed
@@ -472,6 +473,8 @@ function draw(d) {
     ${past ? callout(d, d.fence - p.story_width - 2.5 * f, -H - 5.8 * f, d.fence - p.story_width, f) : ''}`;
   section(d, f, dim);
   $('finish').style.display = d.blank ? 'none' : '';
+  $('lipfix').hidden = !(q.cat === 'st' && q.strike === 't' && d.neck);
+  $('lipfix').textContent = q.chisel ? 'Undo: rout the full lip, with rounded corners' : 'Solve it: narrow the lip and chisel to size';
   if (d.blank) $('finish').innerHTML = ''; else if (isHidden()) hiddenDiagram(f, dim); else if (q.cat === 'de') edgeDiagram(f, dim); else if (q.cat === 'st') strikeDiagram(f, dim); else if (m) hingeDiagram(f, dim); else finished(d, f, dim);
   const u = unit === 1 ? 'mm' : 'in';
   $('info').innerHTML = d.blank ? `<b>Blank template:</b> no window yet. Enter a mortise width and length to cut one.<br>${printSize(R - L + Math.max(0, -lean()), 2 * H, u)}` : `<b>Mortise size:</b> ${show(d.open ? p.back_set + p.width / 2 + p.clearance : p.width + 2 * p.clearance)} × ${show(p.height + 2 * p.clearance)} ${u}, corner radius ${[...new Set(RADII.map(k => show(radius(k) + p.clearance)))].join(' / ')}<br>
@@ -497,7 +500,7 @@ function update() {
   const tight = RADII.some(k => wanted(k) + p.clearance < p.bit_diameter / 2 - 0.01);
   $('warn').textContent = [p.dados && p.rabbet_depth > 0 ? 'Stop step unavailable with clamp slots on. The stop overhang is removed; turn clamp slots off to use it.' : '',
     tight ? `Corners smaller than the bit are cut at the bit radius (${show(p.bit_diameter / 2)} ${unit === 1 ? 'mm' : 'in'}). Chisel them to finish.` : ''].filter(Boolean).join(' '); $('gen').disabled = !!err; $('gen').textContent = 'Generate STL';
-  $('bedwarn').hidden = true;
+  $('bedwarn').hidden = true; $('lipfix').hidden = true;
   if (!err) draw(d); else { $('finish').innerHTML = ''; $('section').innerHTML = ''; $('drawing').innerHTML = ''; $('info').textContent = ''; }
   if (isHidden()) {
     const h = pockets(q);
@@ -732,6 +735,9 @@ $('steps').onclick = e => {
   const step = e.target.dataset.step;
   if (!step || step === q.pocket) return;
   q.pocket = step; usePreset([...plateKeep(), ...overridden()]); buildForm(); update(); sync();
+};
+$('lipfix').onclick = () => {
+  q.chisel = q.chisel ? 0 : 1; usePreset([...KEEP, ...overridden()]); buildForm(); update(); sync();
 };
 $('units').onchange = e => {
   unit = +e.target.value; cache.clear(); buildForm(); update(); sync(); // the engraving follows the units

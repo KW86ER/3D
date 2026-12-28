@@ -13,7 +13,7 @@ export const CORNERS = [[0, 'Square (chisel after)'], [6.35, '1/4"'], [15.875, '
 export const START = { cat: '', printer: 'b256', bed_x: 256, bed_y: 256, size: 'na45', door: 44.45, corner: 6.35, back: 0, recess: 32, stop: 12.7, type: 'face', plate: 'f1', bevel: 3, strike: 't', ta: 28.575, tb: 69.85, td: 38.1 /* T-strike A, B, D */,
   lb: 57.15 /* full lip height */, depth: 0 /* full lip depth, 0 = backset + LIP_BEHIND */, sb: 0 /* strike backset, 0 = half the door */,
   pull: 'n1', pw: 44.45, ph: 101.6, pb: 60.325 /* flush pull size, width, length, backset */,
-  htype: 'butt', hmodel: 't340', pocket: 'shallow', hw: 0, hdw: 0, hl: 0, hd: 0, hr: 0, hdr: 0, hbs: 0, hds: 0, hdd: 0, hsp: 0 /* story backer, hidden hinge */, hstop: 12.7 /* hidden hinge; 0 = the hinge's own figure, or no stop step */ };
+  chisel: 0 /* T-strike: rout the lip narrow and chisel it to size */, htype: 'butt', hmodel: 't340', pocket: 'shallow', hw: 0, hdw: 0, hl: 0, hd: 0, hr: 0, hdr: 0, hbs: 0, hds: 0, hdd: 0, hsp: 0 /* story backer, hidden hinge */, hstop: 12.7 /* hidden hinge; 0 = the hinge's own figure, or no stop step */ };
 // Hidden hinges (mm). Two pockets: a long shallow one for the plates, a short deep one for the body.
 // ds = shallow depth, dd = deep depth in the door, dj = deep depth in the jamb, min = thinnest door.
 export const HINGES = {
@@ -163,7 +163,8 @@ export function apply(q, p) {
       back_set, story_pole: s.open, open_fence: s.open, jamb_clearance: rule.jamb, dados: false,
       face_screws: true, fence_screws: true, fence_depth: 38.1, screw_x: back_set - sb,
       step_pos: jamb ? q.door : 0, rabbet_depth: jamb ? q.stop : 0,
-      neck: neck ? s.neck : 0, neck_depth: neck ? depth : 0
+      // narrowed by the bushing-to-bit gap each side, so the rounding stops at the finished lip line
+      neck: neck ? s.neck - (q.chisel ? 2 * ((p.bush_diameter - p.bit_diameter) / 2 + p.tolerance) : 0) : 0, neck_depth: neck ? depth : 0
     });
     // the two stops locate the template, so it needs no fence
     if (split) Object.assign(p, { double_stop: true, fence_depth: 0, fence_screws: false, screw_x: 0 });
