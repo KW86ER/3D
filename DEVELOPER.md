@@ -1,0 +1,46 @@
+# Developer notes
+
+A static web page (no server code, no build step). The user answers a few questions, sees dimensioned
+drawings, and OpenSCAD (WebAssembly, in the browser) makes a router template STL.
+
+## Flow
+
+    form answers (q) --presets.js apply()--> template settings (p, mm)
+    p --app.js--> drawings          p --door_template.scad (worker.js)--> STL
+    drawn outline + STL --audit.js--> pass, or a "don't cut a door with this" warning
+
+| File | What it does |
+|---|---|
+| index.html | Page layout and styles |
+| app.js | Form, drawings, 3D preview, generate and download |
+| presets.js | Hardware sizes, printer plates, and the q-to-p rules |
+| door_template.scad | The printed template |
+| audit.js | The CAM check |
+| share.js | Share links. Read its version rules before changing a setting |
+| log.js | Optional logging of failed checks (off until FORM_LINK is set) |
+
+## Decisions that look odd but are on purpose
+
+- **The geometry is written twice** (app.js drawings and door_template.scad). The CAM check is only worth
+  something because the two are independent. Do not merge them.
+- **The template needs a guide bushing**, not a bearing bit: a bearing can melt the plastic.
+- **Outside corners** of a mortise are always rounded by a bushing setup and cannot be chiselled back, so
+  they are marked red. Inside corners can be squared with a chisel.
+- **Presets are named by dimensions, not hardware brand or model**, so users check their own hardware.
+- **Two-step hardware** makes two templates of the same length that share screw holes.
+
+## Before you push a change
+
+    python tests/baseline.py
+
+It must report `0 differ, 0 fail`. If you meant to change the output, check that only the cases you expect
+differ, then run `python tests/baseline.py record` and commit tests/baseline.json with the change.
+The test only covers the cases listed in it, so add one for anything new, and click through the site.
+It does not replace printing a template and cutting a test mortise.
+
+## Adding a hardware type
+
+1. A branch in `apply()` (presets.js) and its sizes.
+2. Its inputs in `buildForm()` (app.js).
+3. A finished-mortise drawing whose outline has `class="cut"`.
+4. A case in tests/baseline.py.

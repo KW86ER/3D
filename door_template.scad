@@ -86,6 +86,9 @@ tolerance        = 0.25;   // Extra clearance added to hollow and fence offsets
 
 // ===============================
 // Derived/calculated parameters
+// The template window is larger than the finished mortise by bit_offset, because the bushing rides the
+// window edge and the bit sits inside the bushing. app.js repeats this maths for the drawings on purpose,
+// so that audit.js has two independent answers to compare. Change one, change the other.
 // ===============================
 
 bit_offset = (bush_diameter - bit_diameter) / 2 + tolerance + clearance;
@@ -197,7 +200,7 @@ glyphs = [
     [[[0,0],[4,6]]],
     [[[1,3],[3,3]]],
     [[[2,-0.5],[2,6.5]]],
-    [[[0,0],[0,6],[2.5,6],[4,4.5],[4,1.5],[2.5,0],[0,0]]],
+    [[[0,0],[0,6],[2.5,6],[4,4.5],[4,1.484],[2.5,0],[0,0]]],
     [[[0,0],[0,6]], [[4,0],[4,6]], [[0,3],[4,3]]]
 ];
 
