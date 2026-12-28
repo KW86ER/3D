@@ -41,6 +41,10 @@ main{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
 section{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 #view{height:100%;min-height:300px;overflow:hidden}
 }
+.actions label{margin:3px 0}[hidden]{display:none!important}
+select[name=q_plate]{width:9.5em}select[name=q_pull]{width:12em}select[name=q_printer]{width:14em}label.over{background:rgba(200,40,40,.16);box-shadow:0 0 0 2px rgba(200,40,40,.55);border-radius:3px}#overnote{display:block;color:#b3261e}#overnote[hidden]{display:none}
+#audit{font-size:12px;margin:2px 0 6px;color:#2b7a3d}#audit[hidden]{display:none}#audit.wait,#audit.skip{color:inherit;opacity:.7}#audit.bad{color:#b3261e;border:2px solid #b3261e;background:rgba(200,40,40,.1);border-radius:4px;padding:8px}#audit ul{margin:6px 0;padding-left:18px}#audit button{width:auto;margin:0}select[name=q_hmodel]{width:11em}#type{width:9.5em}
+#steps{display:flex;gap:6px;margin-bottom:8px}#steps button{flex:1;padding:8px;border:1px solid var(--blue);background:transparent;color:var(--blue)}#steps button[aria-pressed=true]{background:var(--blue);color:var(--on)}
 </style>
 <script>
 try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{document.documentElement.dataset.theme='light'}
@@ -54,11 +58,12 @@ try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(match
 </header>
 <main>
 <section>
-<label>Units<select id="units"><option value="1">mm</option><option value="25.4">inches</option></select></label>
+<label>Category<select id="cat"><option value="">Choose…</option><option value="hi">Hinges</option><option value="de">Door edge</option><option value="st">Jamb</option><option value="fp">Door face</option><option value="cu">Custom (blank)</option></select></label>
+<label id="subrow" hidden>Type<select id="type"></select></label>
 <form id="form"></form>
 <p id="warn" role="status"></p><p id="info"></p>
-<div class="actions"><p id="msg" role="alert"></p>
-<button id="gen">Generate STL</button><button id="dl" disabled>Download STL</button>
+<div class="actions"><label>Units<select id="units"><option value="1">mm</option><option value="25.4">inches</option></select></label><div id="shop"></div><p id="msg" role="alert"></p>
+<button id="gen">Generate STL</button><button id="dl" disabled>Download STL</button><div id="audit" role="status" hidden></div>
 <a class="coffee" href="https://buymeacoffee.com/DarkHorseCarpentry" target="_blank" rel="noopener">&#9749; Buy me a coffee</a>
 <button type="button" id="share">Copy share link</button><p id="linknote" role="status"></p></div>
 </section>
@@ -67,6 +72,7 @@ try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(match
 <p><small><b>Use at your own risk.</b> No warranty. Check all dimensions, test on scrap and follow your router’s safety instructions; you are responsible for any injury or damage.</small></p>
 <p><small>Built with OpenSCAD (GPL, <a href="vendor/OPENSCAD-COPYING.txt">license</a>).</small></p>
 </div>
+<div id="steps" hidden><button type="button" data-step="shallow">1 · Shallow pocket</button><button type="button" data-step="deep">2 · Deep pocket</button></div>
 <svg id="finish" role="img" aria-label="Finished mortise"></svg>
 <svg id="drawing" role="img" aria-label="Dimensioned top view"></svg><svg id="section" role="img" aria-label="Section view"></svg>
 <div class="howto">

@@ -38,12 +38,27 @@ fence_bevel      = 0;
 mark_height      = 6;
 mark_depth       = 2;       // 90 degree V, so the mouth is twice this
 
+// Split jamb: a stop on both sides of the door, so a step on each side and no fence
+double_stop      = false;
+
 // Extra room for the door in the jamb (1/16")
 jamb_clearance   = 1.5875;
 
 // Story pole space between the door edge and the fence
 story_pole       = false;
 story_width      = 19.05;    // 3/4"
+// Run the window out to the fence (0 clearance, bit passes the door edge). Needs the story pole.
+open_fence      = false;
+// T-strike lip section: its length along the jamb (0 = none) and how far it runs in from the jamb edge.
+// Blocks fill the two fence-side corners around it. Only used with the open window.
+neck             = 0;
+neck_depth       = 0;
+// Plate beyond each end of the mortise (0 = template_face); extra room for clamps
+end_face        = 0;
+
+// Extra mortise size per side for hardware fit (tolerance above is print tolerance)
+clearance        = 0;
+screw_x          = 0;       // Top screw position across the template
 
 // Screw holes for #8 flat head wood screws (90 degree countersink)
 face_screws      = true;
@@ -65,36 +80,73 @@ tolerance        = 0.25;   // Extra clearance added to hollow and fence offsets
 // Derived/calculated parameters
 // ===============================
 
-bit_offset = (bush_diameter - bit_diameter) / 2 + tolerance;
+bit_offset = (bush_diameter - bit_diameter) / 2 + tolerance + clearance;
 
 hollow_fillet_radius = inside_radius + bit_offset;
 
 half_template_height = template_length > 0
     ? template_length / 2
-    : height / 2 + template_face + bit_offset;
+    : height / 2 + (end_face > 0 ? end_face : template_face) + bit_offset;
 
 // Fence-to-stop = door thickness + jamb clearance - print clearance (+ story pole)
-step_x = step_pos > 0 ? step_pos + jamb_clearance - 2 * tolerance - back_set : width / 2 + template_face + bit_offset;
+step_x = step_pos > 0 ? step_pos + jamb_clearance - back_set - (double_stop ? tolerance : 0) : width / 2 + template_face + bit_offset;
+step_far = back_set + jamb_clearance - tolerance; // second stop, only with double_stop
 rabbet = !dados && rabbet_depth > 0;
 step_depth = rabbet ? rabbet_depth + tolerance : 0;
-fence_x = back_set + tolerance + (story_pole ? story_width : 0); // fence inside face
+fence_x = back_set + (story_pole ? story_width : 0); // fence inside face
 left_x = -(step_x + (rabbet ? ledge_width : 0));
-right_x = fence_x + fence_thickness;
+right_x = double_stop ? step_far + (rabbet ? ledge_width : 0) : fence_x + fence_thickness;
 
 template_height = half_template_height * 2;
+open_side = open_fence && story_pole;
 
 // ===============================
 // Helper modules
 // ===============================
 
+has_neck = open_side && neck > 0 && neck < height && neck_depth > 0;
+
 module hollow_with_fillet() {
+    if (has_neck) t_hollow();
+    else plain_hollow();
+}
+
+// Body of the T with rounded corners, plus the narrower lip section out to the fence.
+// Only the outside corners of the blocks stay sharp: the bushing rolls round them.
+module t_hollow() {
+    $fn = 64;
+    least = bit_diameter / 2 - clearance;
+    x0 = -(width / 2 + bit_offset);
+    x1 = back_set - neck_depth + bit_offset;
+    y1 = height / 2 + bit_offset;
+    yn = neck / 2 + bit_offset;
+    far = [max(r_top_far > 0 ? r_top_far : inside_radius, least) + bit_offset,
+           max(r_bottom_far > 0 ? r_bottom_far : inside_radius, least) + bit_offset];
+    shoulder = min(max(inside_radius, least) + bit_offset, (height - neck) / 2);
+    hull() {
+        translate([x0 + far[0], y1 - far[0]]) circle(r = far[0]);
+        translate([x0 + far[1], -y1 + far[1]]) circle(r = far[1]);
+        for (s = [-1, 1]) translate([x1 - shoulder, s * (y1 - shoulder)]) circle(r = shoulder);
+    }
+    // lip window: its two inside corners at the fence follow the same rule as every other corner
+    end = [min(max(r_top_fence > 0 ? r_top_fence : inside_radius, least) + bit_offset, yn),
+           min(max(r_bottom_fence > 0 ? r_bottom_fence : inside_radius, least) + bit_offset, yn)];
+    hull() {
+        translate([x1 - shoulder, -yn]) square([0.01, 2 * yn]);
+        translate([fence_x - end[0], yn - end[0]]) circle(r = end[0]);
+        translate([fence_x - end[1], -yn + end[1]]) circle(r = end[1]);
+    }
+}
+
+module plain_hollow() {
     $fn = 64;
     // [x side, y side, radius]
     corners = [[-1, 1, r_top_far], [1, 1, r_top_fence], [-1, -1, r_bottom_far], [1, -1, r_bottom_fence]];
     hull()
         for (c = corners) {
-            r = (c[2] > 0 ? c[2] : inside_radius) + bit_offset;
-            translate([c[0] * (width / 2 + bit_offset - r),
+            // a radius under the bit's (entered as 0 = square) is cut at the bit radius
+            r = max(c[2] > 0 ? c[2] : inside_radius, bit_diameter / 2 - clearance) + bit_offset;
+            translate([c[0] > 0 && open_side ? fence_x - r : c[0] * (width / 2 + bit_offset - r),
                        c[1] * (height / 2 + bit_offset - r)])
                 circle(r = r);
         }
@@ -138,15 +190,19 @@ module router_template() {
             translate([left_x - 1, -half_template_height - 1, -1])
                 cube([-step_x - left_x + 1, template_height + 2, step_depth + 1]);
 
+        if (rabbet && double_stop)
+            translate([step_far, -half_template_height - 1, -1])
+                cube([right_x - step_far + 1, template_height + 2, step_depth + 1]);
+
         if (face_screws)
-            for (y = [-screw_y, screw_y]) translate([0, y, 0]) {
+            for (y = [-screw_y, screw_y]) translate([screw_x, y, 0]) {
                 translate([0, 0, -1]) cylinder(d = screw_diameter, h = template_thick + 2, $fn = 48);
                 if (!dados) translate([0, 0, template_thick - sink])
                     cylinder(d1 = screw_diameter, d2 = head_diameter + 0.02, h = sink + 0.01, $fn = 48);
             }
 
         // Upright centre V grooves in the mortise walls, from the routed surface up
-        translate([width / 2 + bit_offset, 0, 0]) v_mark(-90);
+        if (!open_side) translate([width / 2 + bit_offset, 0, 0]) v_mark(-90);
         translate([-(width / 2 + bit_offset), 0, 0]) v_mark(90);
         translate([0, height / 2 + bit_offset, 0]) v_mark(0);
         translate([0, -(height / 2 + bit_offset), 0]) v_mark(180);
@@ -156,10 +212,10 @@ module router_template() {
 
         // Without a fence, mark the fence-side edge too
         if (fence_depth == 0)
-            translate([right_x, 0, 0]) v_mark(90);
+            translate([right_x, 0, double_stop ? step_depth : 0]) v_mark(90);
     }
 
-    if (fence_depth > 0)
+    if (fence_depth > 0 && !double_stop)
         // Shear about the underside (z = 0): the root stays at the backset
         multmatrix([[1, 0, tan(fence_bevel), 0], [0, 1, 0, 0], [0, 0, 1, 0]])
         difference() {
