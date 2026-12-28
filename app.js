@@ -30,7 +30,7 @@ import {
   apply
 } from './presets.js';
 import { auditSource, auditResult, sameHoles, outsideCorners } from './audit.js';
-import { logEvent } from './log.js';
+import { logEvent, live } from './log.js';
 import { svgImage, makePdf } from './pdf.js';
 
 const FIELDS = [
@@ -1278,7 +1278,7 @@ function check(shots, stls) {
       console.info(`Template check: ${run.worst.toFixed(3)} mm`, run.issues);
       $('audit').dataset.worst = run.worst.toFixed(3);
       done(run.issues.length ? 'bad' : 'ok');
-      if (run.issues.length && !sending.has(run.link)) {
+      if (live && run.issues.length && !sending.has(run.link)) {
         sending.add(run.link);
         logEvent('Conflict', run.issues.join('\n'), run.link)
           .then(ok => {
@@ -1329,7 +1329,14 @@ $('gen').onclick = async () => {
       worker = new Worker('worker.js', { type: 'module' });
       worker.onerror = () => fail('The render engine could not start.');
       worker.onmessage = ({ data }) => {
-        if (data.error) return fail(data.error);
+        if (data.error) {
+          // bad input is refused before this point, so a failure here is worth a look
+          if (live && !sending.has(location.href)) {
+            sending.add(location.href);
+            logEvent('Generate failed', String(data.error).slice(0, 2000), location.href).catch(e => console.warn(e));
+          }
+          return fail(data.error);
+        }
         done.push(data.stl);
         worker.terminate();
         worker = null;

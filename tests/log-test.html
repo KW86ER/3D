@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="robots" content="noindex">
+<title>Error log test</title>
+<p>Sends one test entry to the Baserow error log.</p>
+<p id="out">Sending…</p>
+<script type="module">
+  import { logEvent } from '../log.js';
+  const out = document.getElementById('out');
+  logEvent('Test', 'Test entry from log-test.html. Safe to delete.', 'https://kw86er.github.io/3D/#026')
+    .then(ok => (out.textContent = ok ? 'Sent. Look for a new row in Error Log.' : 'No form link set in log.js.'))
+    .catch(e => (out.textContent = 'Failed: ' + e.message));
+</script>

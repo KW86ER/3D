@@ -19,7 +19,7 @@ drawings, and OpenSCAD (WebAssembly, in the browser) makes a router template STL
 | share.js | Short link codes (and reading old long links). Read its code rules before changing a preset |
 | analytics.js | Google Analytics on the live site only; nothing is sent from a local preview |
 | pdf.js | Minimal PDF writer for the check sheet (sheet and savePdf in app.js build its content) |
-| log.js | Optional logging of failed checks (off until FORM_LINK is set) |
+| log.js | Sends failed checks and failed generations to a Baserow form (live site only) |
 
 ## Decisions that look odd but are on purpose
 
