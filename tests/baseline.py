@@ -32,6 +32,7 @@ results, errors = {}, []
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
     g = browser.new_page(viewport={'width': 1400, 'height': 1000}, accept_downloads=True)
+    g.add_init_script("localStorage.setItem('dhd-terms', '1')")  # downloads ask for this once
     g.on('pageerror', lambda e: errors.append(str(e)))
     g.goto(f'http://127.0.0.1:{server.server_port}')
 

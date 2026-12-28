@@ -30,6 +30,7 @@ import {
 } from './presets.js';
 import { auditSource, auditResult, sameHoles, outsideCorners } from './audit.js';
 import { logEvent } from './log.js';
+import { svgImage, makePdf } from './pdf.js';
 
 const FIELDS = [
   ['width', 'Mortise width', 76.2],
@@ -37,7 +38,7 @@ const FIELDS = [
   ['inside_radius', 'Mortise corner radius', 15.875],
   ['template_thick', 'Template thickness', 19.05],
   ['fence_depth', 'Fence depth', 44.45],
-  ['back_set', 'Backset (fence to mortise centre)', 76.2],
+  ['back_set', 'Fence to mortise centre', 76.2],
   ['bit_diameter', 'Bit diameter', 12.7],
   ['bush_diameter', 'Bushing diameter', 15.875],
   ['fence_bevel', 'Fence bevel (°)', 0],
@@ -154,7 +155,7 @@ function showLength() {
   const depth = $('form').elements.q_depth; // show what a blank depth works out to
   if (depth) depth.placeholder = show((q.sb || q.door / 2) + LIP_BEHIND);
   const t = q.cat === 'de' && $('form').elements.template_length;
-  if (t && document.activeElement !== t) t.value = show(p.template_length || 2 * derive().half);
+  if (t && document.activeElement !== t) t.value = show(p.template_length || 2 * derive(true).half);
 }
 // hold-down and fence choices: preset defaults that a later quick or shop change must not undo
 const KEEP = ['dados', 'face_screws', 'fence_screws', 'fence_depth', 'story_pole', 'open_fence', 'fence_bevel', 'end_face'];
@@ -207,7 +208,10 @@ Object.assign(p, HIDDEN);
 let unit = 1,
   stl = null,
   worker = null;
-const show = mm => +(mm / unit).toFixed(unit === 1 ? 2 : 4);
+const show = mm => {
+  const k = unit === 1 ? 100 : 1e4;
+  return Math.round((mm / unit) * k + 1e-6) / k; // 28.575 reads 28.58, the same as the drawing
+};
 const DEG = ['fence_bevel'],
   SIGNED = ['fence_bevel', 'screw_x'];
 
@@ -263,7 +267,10 @@ function buildForm() {
       .join('')}</select></label>` +
     num('door', 'Door thickness', q.door) +
     `<label>Corners<select name="q_corner">${opts(CORNERS, q.corner)}</select></label>` +
-    (uk ? num('recess', 'Width', q.recess) : num('back', 'Backset', q.back)) +
+    (uk
+      ? num('recess', 'Width', q.recess)
+      : num('back', 'Backset', q.back) +
+        `<small>Stop-side door face to the mortise, usually ${unit === 1 ? '6.35 mm' : '1/4"'}. A jamb gets ${unit === 1 ? '1.59 mm' : '1/16"'} more from the stop.</small>`) +
     `<label>Stop height<input type="number" step="any" name="q_stop" value="${show(q.stop)}"></label><small>0 = door only, no stop step.</small>`;
   const strikeQuick = () =>
     (q.strike === 't' ? num('ta', 'Body width', q.ta) + num('tb', 'Height', q.tb) + num('td', 'Lip height', q.td) : '') +
@@ -393,7 +400,7 @@ function buildForm() {
   showLength();
   if ($('lockLen'))
     $('lockLen').onclick = () => {
-      p.template_length = p.template_length ? 0 : +(2 * derive().half).toFixed(2);
+      p.template_length = p.template_length ? 0 : +(2 * derive(true).half).toFixed(2);
       buildForm();
       update();
       sync();
@@ -427,8 +434,11 @@ const radius = k => Math.max(wanted(k), p.bit_diameter / 2 - p.clearance);
 // The drawing's own version of the maths in door_template.scad (bit_offset, step_x, fence position).
 // The repetition is deliberate (see the top of audit.js). If you change one, change the other: the CAM
 // check will complain when they disagree.
-function derive() {
-  const o = (p.bush_diameter - p.bit_diameter) / 2 + p.tolerance + p.clearance;
+// goal = true gives the sizes the print should measure (used for every drawing). goal = false gives the sizes
+// to model, which allow for the print growing by the tolerance.
+function derive(goal = false) {
+  const t = goal ? 0 : p.tolerance,
+    o = (p.bush_diameter - p.bit_diameter) / 2 + t + p.clearance;
   // no window: a solid blank, sized as if for the default flush pull
   const blank = !(p.width > 0 && p.height > 0),
     W = blank ? START.pw : p.width,
@@ -450,17 +460,19 @@ function derive() {
       ? { x: p.back_set - p.neck_depth + o, y: p.neck / 2 + o, r: Math.min(radius('inside_radius') + o, (p.height - p.neck) / 2) }
       : null;
   d.step = p.step_pos
-    ? p.step_pos + p.jamb_clearance - p.back_set - (p.double_stop ? p.tolerance : 0)
+    ? p.step_pos + p.jamb_clearance - p.back_set - (p.double_stop ? t : 0)
     : W / 2 + p.template_face + o;
-  d.stepFar = p.back_set + p.jamb_clearance - p.tolerance; // second stop on a split jamb
+  d.stepFar = p.back_set + p.jamb_clearance - t; // second stop on a split jamb
   d.rabbet = !p.dados && p.rabbet_depth > 0;
-  d.depth = d.rabbet ? p.rabbet_depth + p.tolerance : 0;
+  d.depth = d.rabbet ? p.rabbet_depth + t : 0;
   d.left = -(d.step + (d.rabbet ? p.ledge_width : 0));
   d.right = p.double_stop ? d.stepFar + (d.rabbet ? p.ledge_width : 0) : d.fence + p.template_thick;
   return d;
 }
 
 function problem(d) {
+  if (isHidden() && Object.keys(NO_OVERRIDES).some(k => k !== 'hr' && k !== 'hdr' && q[k] < 0))
+    return 'Backset and pocket sizes must be above 0. Clear the field to use the preset.';
   if (q.cat === 'st') {
     if (q.sb < 0) return 'Backset cannot be negative.';
     if (q.strike === 'lip' && !(q.lb > 0 && q.depth >= 0)) return 'Enter the strike height. Depth cannot be negative.';
@@ -722,7 +734,7 @@ function finished(d, f, dim) {
 
 function hingeDiagram(f, dim) {
   const c = p.clearance,
-    [x0, width] = span(derive(), f),
+    [x0, width] = span(derive(true), f),
     edge = p.back_set,
     face = edge - m.A,
     jamb = p.step_pos > 0 && p.rabbet_depth > 0,
@@ -785,7 +797,7 @@ function strikeDiagram(f, dim) {
     : `M${left + r} ${-H}H${right - r}A${r} ${r} 0 0 1 ${right} ${-H + r}V${H - r}A${r} ${r} 0 0 1 ${right - r} ${H}H${left + r}A${r} ${r} 0 0 1 ${left} ${H - r}V${-H + r}A${r} ${r} 0 0 1 ${left + r} ${-H}Z`;
   const edgeLine = d.open ? `M${edge} ${top}V${-yn}M${edge} ${yn}V${bottom}` : `M${edge} ${top}V${bottom}`;
   const rows = [
-    [face, left, 'To face'],
+    [face, left, p.double_stop ? 'To far face' : 'To stop-side face'],
     [left, xs, d.neck ? 'Body width' : STRIKES[q.strike].open ? 'Depth' : 'Width'],
     ...(d.neck ? [[xs, edge, 'Neck']] : []),
     ...(jamb && !p.double_stop ? [[stop, left, 'To stop']] : []),
@@ -819,20 +831,21 @@ function hiddenDiagram(f, dim) {
   const names = isLock(q) ? ['Faceplate', 'Case'] : ['Shallow', 'Deep'];
   const h = pockets(q),
     c = p.clearance,
-    [x0, width] = span(derive(), f),
+    [x0, width] = span(derive(true), f),
     A = q.door;
   const C = h.width + 2 * c,
     W = h.deepWidth + 2 * c,
     S = h.shallow + 2 * c,
     D = h.deep + 2 * c,
     r = q.pocket === 'deep' ? h.deepR : h.r,
-    F = r ? Math.min(r + c, (q.pocket === 'deep' ? W : C) / 2) : 0;
+    cutRadius = v => Math.max(v, p.bit_diameter / 2 - c) + c, // a square corner still comes out at the bit radius
+    F = Math.min(cutRadius(r), (q.pocket === 'deep' ? W : C) / 2);
   const edge = p.back_set,
     other = edge - A,
     top = -S / 2 - 3 * f,
     bottom = S / 2 + 3 * f,
     deep = q.pocket === 'deep';
-  const round = (w, r) => Math.min(r + c, w / 2);
+  const round = (w, r) => Math.min(cutRadius(r), w / 2);
   const shape = (w, len, r, on) =>
     `<rect ${on ? 'class="cut"' : ''} x="${-w / 2}" y="${-len / 2}" width="${w}" height="${len}" rx="${round(w, r)}" fill="${on ? '#e8d3a6' : 'none'}" ${on ? '' : `stroke-dasharray="${f / 2}"`}/>`;
   const jamb = p.step_pos > 0 && p.rabbet_depth > 0,
@@ -852,7 +865,7 @@ function hiddenDiagram(f, dim) {
     <g stroke-width="${f / 10}" font-size="${f * 1.2}" text-anchor="middle" fill="#17252b">
     <text x="0" y="${top - (head - 2) * f}" font-weight="bold">Step ${deep ? 2 : 1}: ${q.pocket} pocket</text>
     ${fromCentre(0, [other, edge], top - 0.8 * f, -S / 2, f, dim)}${jamb ? fromCentre(0, [stop], top - 3.6 * f, -S / 2, f, dim) : ''}
-    <text x="${edge + 2.5 * f}" y="${-S / 2 + 2 * f}">${F < 0.01 ? 'Square' : `R ${frac(F)}`}</text>
+    <text x="${edge + 2.5 * f}" y="${-S / 2 + 2 * f}">R ${frac(F)}</text>
     ${dim(other - 2 * f, -S / 2, other - 2 * f, S / 2, `${names[0]} length`, frac)}
     ${dim(0, -D / 2, 0, D / 2, `${names[1]} length`, frac)}
     ${rows.map(([a, b, t], i) => dim(a, bottom + (i * 3.4 + 1.6) * f, b, bottom + (i * 3.4 + 1.6) * f, t, frac)).join('')}</g>`;
@@ -870,7 +883,7 @@ function routeNote(u) {
 // Door edge seen square on: the door face that carries the fence is on the right
 function edgeDiagram(f, dim) {
   const c = p.clearance,
-    [x0, width] = span(derive(), f),
+    [x0, width] = span(derive(true), f),
     A = q.door,
     C = p.width + 2 * c,
     B = p.height + 2 * c,
@@ -881,7 +894,7 @@ function edgeDiagram(f, dim) {
     top = -H - 3 * f,
     bottom = H + 3 * f;
   const rows = [
-    [C / 2, edge, 'To face'],
+    [C / 2, edge, 'To fence face'],
     [-C / 2, C / 2, 'Width'],
     [other, edge, 'Door thickness']
   ];
@@ -923,8 +936,10 @@ function printSize(x, y, u) {
   return `<span style="color:var(--warn)">${size}<br><b>Too big for a ${show(q.bed_x)} × ${show(q.bed_y)} ${u} plate.</b>${diagonal(x, y) ? `<br>It fits diagonally: turn it ${diagonal(x, y)}° in your slicer.` : ''}</span>`;
 }
 
-function draw(d) {
-  const { half: H, left: L, right: R } = d;
+function draw(model) {
+  const d = derive(true), // finished sizes; model is only used for how big the print is
+    { half: H, left: L, right: R } = d,
+    printed = [model.right - model.left + Math.max(0, -lean()), 2 * model.half];
   const f = Math.max(R - L, 2 * H) / 40;
   const rect = (x, y, w, h, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" ${extra}/>`;
   const dim = (x1, y1, x2, y2, label, fmt = show) => {
@@ -965,7 +980,7 @@ function draw(d) {
     ${
       p.double_stop
         ? dim(-d.step, H + 2 * f, d.stepFar, H + 2 * f, 'Centre width')
-        : dim(0, H + 2 * f, d.fence, H + 2 * f, p.story_pole ? 'Backset + backer' : 'Backset') +
+        : dim(0, H + 2 * f, d.fence, H + 2 * f, p.story_pole ? 'Fence to centre + backer' : 'Fence to centre') +
           dim(-d.step, H + 5.4 * f, d.fence, H + 5.4 * f, p.step_pos ? 'Fence to stop' : 'Template inside width')
     }</g>
     ${past ? callout(d, d.fence - p.story_width - 2.5 * f, -H - 5.8 * f, d.fence - p.story_width, f) : ''}`;
@@ -983,11 +998,11 @@ function draw(d) {
   else finished(d, f, dim);
   const u = unit === 1 ? 'mm' : 'in';
   $('info').innerHTML = d.blank
-    ? `<b>Blank template:</b> no window yet. Enter a mortise width and length to cut one.<br>${printSize(R - L + Math.max(0, -lean()), 2 * H, u)}`
+    ? `<b>Blank template:</b> no window yet. Enter a mortise width and length to cut one.<br>${printSize(...printed, u)}`
     : `<b>Mortise size:</b> ${show(d.open ? p.back_set + p.width / 2 + p.clearance : p.width + 2 * p.clearance)} × ${show(p.height + 2 * p.clearance)} ${u}, corner radius ${[...new Set(RADII.map(k => show(radius(k) + p.clearance)))].join(' / ')}<br>
     ${d.open || p.double_stop ? '' : `<b>Mortise to fence:</b> ${show(p.back_set - p.width / 2)} ${u}${p.back_set - p.width / 2 < 3.99 ? ' <span style="color:#a11">(under 4 mm: fragile)</span>' : ''}<br>`}
     ${d.rabbet ? `<b>Stop overhang:</b> ${show(p.ledge_width)} ${u}, ${show(p.template_thick - d.depth)} thick<br>` : ''}
-    ${printSize(R - L + Math.max(0, -lean()), 2 * H, u)}${isHidden() ? routeNote(u) : ''}`;
+    ${printSize(...printed, u)}${isHidden() ? routeNote(u) : ''}`;
 }
 
 function update() {
@@ -1342,16 +1357,251 @@ function markText() {
   const size = v => (unit === 1 ? show(v) : frac(v).replace('"', ''));
   return `DHD ${size(p.bit_diameter)}${unit === 1 ? '/' : ' | '}${size(p.bush_diameter)}`;
 }
-$('dl').onclick = () => {
+// hardware and finished mortise size in mm, e.g. butt-hinge_38.1x114.3mm
+function fileName() {
+  const mm = v => +v.toFixed(1),
+    c = p.clearance;
+  if (isHidden())
+    return `${isLock(q) ? 'mortise-lock' : 'hidden-hinge'}_${mm(pockets(q).width)}x${mm(pockets(q).shallow)}mm_${q.pocket === 'deep' ? '2-deep' : '1-shallow'}-pocket`;
+  const kind = {
+    hi: 'butt-hinge',
+    de: { face: 'faceplate', pull: 'edge-pull', pocket: 'pocket-lock' }[q.type],
+    fp: 'flush-pull',
+    st: { t: 't-strike', lip: 'full-lip-strike', dead: 'deadbolt-strike', uk: 'latch-strike' }[q.strike] || 'pocket-strike',
+    cu: 'custom'
+  }[q.cat];
+  if (!(p.width > 0 && p.height > 0)) return 'blank-template';
+  const width = derive().open ? p.back_set + p.width / 2 + c : p.width + 2 * c;
+  return `${kind || 'door-template'}_${mm(width)}x${mm(p.height + 2 * c)}mm`;
+}
+function downloadStl() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([stl], { type: 'model/stl' }));
-  a.download = isHidden()
-    ? `${isLock(q) ? 'mortise-lock' : 'hidden-hinge'}_${+pockets(q).width.toFixed(1)}x${+pockets(q).shallow.toFixed(1)}mm_${q.pocket === 'deep' ? '2-deep' : '1-shallow'}-pocket.stl`
-    : `door-template_${p.width}x${p.height}mm.stl`;
+  a.download = `${fileName()}.stl`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-};
+}
+$('dl').onclick = () => agreed(downloadStl);
 const sync2 = () => sync();
+// Downloads ask you to accept the terms once per browser, and again if the terms change. Never in a share link.
+const TERMS = '1';
+let accepted = false,
+  pending = null;
+try {
+  accepted = localStorage.getItem('dhd-terms') === TERMS;
+} catch {}
+function agreed(then) {
+  if (accepted) return then();
+  pending = then;
+  $('agreebox').checked = false;
+  $('agreego').disabled = true;
+  $('agree').showModal();
+}
+$('agreebox').onchange = e => ($('agreego').disabled = !e.target.checked);
+$('agreeno').onclick = () => $('agree').close();
+$('agreego').onclick = () => {
+  accepted = true;
+  try {
+    localStorage.setItem('dhd-terms', TERMS);
+  } catch {}
+  $('agree').close();
+  pending?.();
+};
+$('termslink').onclick = $('readterms').onclick = e => {
+  e.preventDefault();
+  if ($('agree').open) $('agree').close();
+  $('terms').open = true;
+  $('terms').scrollIntoView({ block: 'start' });
+};
+// on a phone the columns stack, so the warnings move up to sit above the Generate button
+const narrow = matchMedia('(max-width:1000px)');
+function placeNotices() {
+  const n = document.querySelector('.notices');
+  if (narrow.matches) document.querySelector('.actions').before(n);
+  else $('pdf').after(n);
+}
+narrow.addEventListener('change', placeNotices);
+placeNotices();
+// PDF CHECK SHEET: isometric, drawings and a caliper table for whoever prints the template.
+// Allowed error by size, borrowed from the ISO 2768 medium general tolerance (mm).
+const limitFor = v => (v <= 30 ? 0.2 : v <= 120 ? 0.3 : v <= 400 ? 0.5 : 0.8);
+// What to measure on the print. Targets are finished sizes (no print tolerance); each is marked on the top view.
+function checks(d) {
+  if (d.blank) return [];
+  const rows = [],
+    add = (name, from, to, at) => rows.push({ name, from, to, at, value: Math.abs(to - from) });
+  if (d.open) add('Window: far edge to fence face', -d.w / 2, d.fence, d.neck ? d.neck.y / 2 : d.h / 4);
+  else add('Window width', -d.w / 2, d.w / 2, d.h / 4);
+  add('Window length', -d.h / 2, d.h / 2, -d.w / 4);
+  rows.at(-1).upright = true;
+  if (d.neck) add('Lip window length', -d.neck.y, d.neck.y, (d.neck.x + d.fence) / 2), (rows.at(-1).upright = true);
+  if (!d.open && !p.double_stop && p.fence_depth > 0) add('Window edge to fence face', d.w / 2, d.fence, -d.h * 0.25);
+  if (d.rabbet && p.double_stop) add('Between the two stop faces', -d.step, d.stepFar, d.h * 0.38);
+  else if (d.rabbet && p.step_pos && p.fence_depth > 0) add('Fence face to stop face', -d.step, d.fence, d.h * 0.38);
+  rows.forEach((r, i) => (r.mark = 'ABCDEFGH'[i]));
+  if (d.rabbet) rows.push({ mark: 'ABCDEFGH'[rows.length], name: 'Stop height (see section)', value: p.rabbet_depth, over: 0.25 });
+  return rows;
+}
+const PRINT_STYLE = `svg{--line:#0d0f14;--dim:#1d5fc4;--solid:#d3ddec;--panel:#fff;font-family:Helvetica,Arial,sans-serif}
+svg [stroke="#17252b"]{stroke:var(--line)}svg [fill="#17252b"],svg text{fill:var(--line)}
+svg [stroke="#b8431f"]{stroke:var(--dim)}svg [fill="#e8d3a6"]{fill:var(--solid)}`;
+// a copy of an on-screen drawing that stands alone, in the light colours, ready to turn into a picture
+function printable(id, rows = []) {
+  const svg = $(id).cloneNode(true),
+    el = (name, attrs, text = '') => {
+      const e = document.createElementNS('http://www.w3.org/2000/svg', name);
+      Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v));
+      e.textContent = text;
+      return e;
+    };
+  const [, , w, h] = svg.getAttribute('viewBox').split(' ').map(Number);
+  const style = el('style', {}, PRINT_STYLE);
+  svg.prepend(style);
+  if (id !== 'drawing') svg.prepend($('drawing').querySelector('defs').cloneNode(true));
+  const f = w / 48;
+  for (const r of rows.filter(r => r.mark && 'from' in r)) {
+    const [x1, y1, x2, y2] = r.upright ? [r.at, r.from, r.at, r.to] : [r.from, r.at, r.to, r.at];
+    svg.append(el('path', { d: `M${x1} ${y1}L${x2} ${y2}`, style: `stroke:#d0021b;stroke-width:${f / 8};stroke-dasharray:${f / 2}` }));
+    const x = x1 + (x2 - x1) * 0.12, // near one end, clear of the dimension figure
+      y = y1 + (y2 - y1) * 0.12;
+    svg.append(el('circle', { cx: x, cy: y, r: f * 0.75, style: `fill:#fff;stroke:#d0021b;stroke-width:${f / 8}` }));
+    svg.append(el('text', { x, y: y + f * 0.36, 'font-size': f, 'font-weight': 'bold', 'text-anchor': 'middle', style: 'fill:#d0021b' }, r.mark));
+  }
+  const width = 1600,
+    height = Math.round((width * h) / w);
+  svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  svg.setAttribute('width', width);
+  svg.setAttribute('height', height);
+  svg.removeAttribute('style');
+  return [new XMLSerializer().serializeToString(svg), width, height];
+}
+// an undimensioned isometric of the model on screen, for looks
+function isometric() {
+  if (!mesh) return null;
+  try {
+    const gl = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    gl.setSize(1400, 900);
+    gl.setClearColor(0xffffff);
+    const r = mesh.geometry.boundingSphere.radius * 1.05,
+      cam = new THREE.OrthographicCamera((-r * 14) / 9, (r * 14) / 9, r, -r, 1, 10000);
+    cam.up.set(0, 0, 1);
+    cam.position.set(-r * 3, -r * 3, r * 3);
+    cam.lookAt(0, 0, 0);
+    const was = [mesh.material.color.getHex(), mesh.children[0].material.color.getHex()];
+    mesh.material.color.set('#aebbd0');
+    mesh.children[0].material.color.set('#0f2447');
+    if (grid) grid.visible = false;
+    gl.render(scene, cam);
+    const image = { url: gl.domElement.toDataURL('image/jpeg', 0.9), w: 1400, h: 900 };
+    mesh.material.color.setHex(was[0]);
+    mesh.children[0].material.color.setHex(was[1]);
+    if (grid) grid.visible = true;
+    gl.dispose();
+    gl.forceContextLoss();
+    return image;
+  } catch (e) {
+    console.warn(e);
+    return null;
+  }
+}
+function switchPocket(step) {
+  q.pocket = step;
+  usePreset([...plateKeep(), ...overridden()]);
+  buildForm();
+  update();
+  sync();
+}
+// everything for one template, gathered from the page before any waiting
+function sheet() {
+  const d = derive(true),
+    rows = checks(d);
+  return {
+    title: isHidden() ? `Template: ${q.pocket} pocket` : 'Template',
+    name: fileName().replace(/_/g, ' '),
+    info: [...$('info').innerText.split('\n')].filter(Boolean),
+    notes: [$('warn').textContent, $('bedwarn').hidden ? '' : $('bedwarn').innerText.replace(/\n/g, '. ')].filter(Boolean),
+    check: $('audit').hidden ? 'The drawing check had not finished.' : $('audit').innerText.replace(/\s+/g, ' ').replace('Copy report', '').replace('✓ ', '').trim(),
+    iso: isometric(),
+    top: printable('drawing', rows),
+    section: printable('section'),
+    finish: d.blank ? null : printable('finish'),
+    rows
+  };
+}
+async function savePdf() {
+  if (!stl) return;
+  const sheets = [],
+    first = q.pocket;
+  if (isHidden()) {
+    for (const step of ['shallow', 'deep']) {
+      switchPocket(step);
+      sheets.push(sheet());
+    }
+    switchPocket(first);
+  } else sheets.push(sheet());
+  const u = unit === 1 ? 'mm' : 'in',
+    num = mm => (unit === 1 ? mm.toFixed(2) : (mm / 25.4).toFixed(3));
+  const blocks = [];
+  for (const [i, s] of sheets.entries()) {
+    if (i) blocks.push({ page: true });
+    blocks.push(
+      { text: 'Dark Horse Design: door machining template check sheet', size: 15, bold: true },
+      { text: `${s.title}. ${s.name}. Made ${new Date().toLocaleDateString('en-CA')}.` },
+      {
+        text: `Bit ${num(p.bit_diameter)} ${u}, guide bushing ${num(p.bush_diameter)} ${u}. Engraved "${markText()}". Use a guide bushing, not a bearing bit.`,
+        bold: true
+      },
+      { text: s.info.join('.  '), size: 9 }
+    );
+    if (s.iso) blocks.push({ image: s.iso, height: 165 });
+    blocks.push({ text: 'Top view (red letters match the table)', bold: true, gap: 6 }, { image: await svgImage(...s.top), height: 410 });
+    blocks.push({ page: true }, { text: 'Section', bold: true }, { image: await svgImage(...s.section), height: 150 });
+    if (s.finish) blocks.push({ text: 'Finished mortise', bold: true, gap: 4 }, { image: await svgImage(...s.finish), height: 270 });
+    if (s.rows.length) {
+      blocks.push(
+        { text: 'Quality check: measure the print with good calipers', size: 12, bold: true, gap: 8 },
+        {
+          text: `Targets are the finished sizes. The ${num(p.tolerance)} ${u} print tolerance is already in the STL, so do not add it.`,
+          gap: 2
+        },
+        {
+          table: [
+            ['Mark', 'Measure', `Target (${u})`, `Allowed (${u})`, 'Measured', 'Pass'],
+            ...s.rows.map(r => [
+              r.mark,
+              r.name,
+              num(r.value),
+              r.over ? `+${num(r.over)} / -${num(limitFor(r.value))}` : `+/- ${num(limitFor(r.value))}`,
+              '',
+              ''
+            ])
+          ],
+          widths: [36, 200, 70, 96, 80, 50]
+        }
+      );
+    }
+    blocks.push(
+      { text: s.check, gap: 4 },
+      ...s.notes.map(text => ({ text: `Warning: ${text}`, bold: true })),
+      {
+        text: 'Use at your own risk. No warranty. Check all dimensions against your hardware and test on scrap. Selling templates, prints or STL files needs written permission.',
+        size: 9,
+        gap: 6
+      }
+    );
+  }
+  sync();
+  blocks.push({ text: 'Open this design in the app (click here)', bold: true, gap: 8, link: location.href });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(makePdf(blocks));
+  a.download = `${fileName().replace(/_[12]-(shallow|deep)-pocket$|_(1-shallow|2-deep)-pocket$/, '')}_check-sheet.pdf`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('pdf').onclick = () => agreed(savePdf);
+// available whenever the STL is
+new MutationObserver(() => ($('pdf').disabled = $('dl').disabled)).observe($('dl'), { attributes: true, attributeFilter: ['disabled'] });
+
 // flush pulls, T-strikes and pocket door hardware start square; everything else starts at the usual radius
 const cornerFor = () =>
   q.cat === 'fp' || (q.cat === 'st' && (q.strike === 't' || STRIKES[q.strike].pocket)) || (q.cat === 'de' && q.type === 'pocket')
@@ -1435,6 +1685,7 @@ $('shop').oninput = e => {
       q.bed_y = s.y;
     }
     usePreset([...plateKeep(), ...overridden()]);
+    remember({ printer: q.printer, bed_x: q.bed_x, bed_y: q.bed_y });
     buildForm();
     update();
     sync();
@@ -1445,6 +1696,7 @@ $('shop').oninput = e => {
     return;
   }
   p[e.target.name] = +e.target.value * unit;
+  if (e.target.value !== '') remember({ [e.target.name]: p[e.target.name] });
   usePreset([...(isHidden() ? plateKeep() : KEEP), ...overridden()]);
   update();
   sync();
@@ -1458,6 +1710,8 @@ $('form').oninput = e => {
         : ['size', 'plate', 'pull', 'hmodel'].includes(k)
           ? e.target.value
           : +e.target.value * (k === 'corner' || k === 'bevel' ? 1 : unit);
+    // clearing a field means "use the preset" (0); typing 0 is something else (-1)
+    if (k in NO_OVERRIDES && e.target.value !== '' && +e.target.value <= 0) q[k] = -1;
     if (k === 'pull' && PULLS[q.pull]) {
       q.pw = PULLS[q.pull].width;
       q.ph = PULLS[q.pull].length;
@@ -1465,6 +1719,7 @@ $('form').oninput = e => {
     if (k === 'bed_x' || k === 'bed_y') {
       q.printer = 'custom';
       $('shop').querySelector('[name=q_printer]').value = 'custom';
+      if (q[k] > 0) remember({ printer: 'custom', bed_x: q.bed_x, bed_y: q.bed_y });
     }
     if (k === 'hmodel') Object.assign(q, NO_OVERRIDES);
     if (k === 'pw' || k === 'ph') {
@@ -1520,11 +1775,37 @@ $('lipfix').onclick = () => {
 };
 $('units').onchange = e => {
   unit = +e.target.value;
+  remember({ unit });
   cache.clear();
   buildForm();
   update();
   sync(); // the engraving follows the units
 };
+// Shop settings are kept on this device. Only what you edit is saved, so opening someone's link never overwrites them.
+const SHOP_KEY = 'dhd-shop';
+function stored() {
+  try {
+    return JSON.parse(localStorage.getItem(SHOP_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+function remember(values) {
+  try {
+    localStorage.setItem(SHOP_KEY, JSON.stringify({ ...stored(), ...values }));
+  } catch {}
+}
+function restoreShop() {
+  const s = stored();
+  SHOP.forEach(k => {
+    if (s[k] >= 0 && s[k] <= 1000) p[k] = s[k];
+  });
+  if (s.unit === 25.4) $('units').value = String((unit = 25.4));
+  if (PRINTERS[s.printer]) Object.assign(q, { printer: s.printer, bed_x: PRINTERS[s.printer].x, bed_y: PRINTERS[s.printer].y });
+  else if (s.printer === 'custom' && s.bed_x > 0 && s.bed_y > 0)
+    Object.assign(q, { printer: 'custom', bed_x: s.bed_x, bed_y: s.bed_y });
+}
+
 // Share links: the address bar follows your edits; an opened link is left as-is until you change something.
 const sync = () => {
   $('linknote').textContent = '';
@@ -1541,7 +1822,8 @@ function makeBlank() {
 }
 let autoEnd = null; // the custom plate's end length, while it is still ours to adjust
 
-let opened = false;
+let opened = false,
+  loaded = false;
 function loadLink() {
   const link = decode(location.hash),
     first = !opened && !link;
@@ -1557,6 +1839,8 @@ function loadLink() {
     unit = link.unit;
     $('units').value = String(unit);
   }
+  if (!link && !loaded) restoreShop();
+  loaded = true;
   base = null;
   if (first) usePreset();
   else if (isPreset()) {

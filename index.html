@@ -34,7 +34,7 @@ button{cursor:pointer;border-radius:4px;font:600 14px/1.4 system-ui,sans-serif}b
 svg [stroke="#17252b"]{stroke:var(--line)}svg [fill="#17252b"],svg text{fill:var(--line)}
 svg [stroke="#b8431f"]{stroke:var(--dim)}svg [fill="#e8d3a6"]{fill:var(--solid)}
 @media(max-width:700px){header{grid-template-columns:1fr auto}header img{grid-row:1;grid-column:1/-1;justify-self:center}}
-@media(max-width:1000px){main{grid-template-columns:1fr}}
+@media(max-width:1000px){main{grid-template-columns:1fr}.actions{position:static}}
 @media(min-width:1001px){
 body{display:flex;flex-direction:column;height:100vh;height:100dvh}
 main{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
@@ -47,6 +47,10 @@ select[name=q_plate]{width:9.5em}select[name=q_pull]{width:12em}select[name=q_pr
 #bedwarn{position:absolute;top:22px;left:22px;right:22px;z-index:2;background:#b3261e;color:#fff;border-radius:6px;padding:10px 14px;text-align:center;font-size:14px;pointer-events:none}#bedwarn b{font-size:18px}#bedwarn[hidden]{display:none}
 #audit{font-size:12px;margin:2px 0 6px;color:#2b7a3d}#audit[hidden]{display:none}#audit.wait,#audit.skip{color:inherit;opacity:.7}#audit.bad{color:#b3261e;border:2px solid #b3261e;background:rgba(200,40,40,.1);border-radius:4px;padding:8px}#audit ul{margin:6px 0;padding-left:18px}#audit button{width:auto;margin:0}select[name=q_hmodel]{width:11em}#type{width:9.5em}
 #steps{display:flex;gap:6px;margin-bottom:8px}#steps button{flex:1;padding:8px;border:1px solid var(--blue);background:transparent;color:var(--blue)}#steps button[aria-pressed=true]{background:var(--blue);color:var(--on)}
+#pdf{display:block;width:100%;padding:9px;margin-bottom:12px;background:transparent;color:var(--blue);border:1px solid var(--blue)}
+#terms{margin-top:14px;font-size:13px}#terms li{margin:5px 0}
+dialog{max-width:420px;width:calc(100% - 32px);background:var(--panel);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:18px}dialog::backdrop{background:rgba(0,0,0,.55)}dialog h2{margin:0;font-size:17px}
+.tick{justify-content:flex-start}#agreego,#agreeno{padding:9px 16px;border:1px solid var(--blue);background:transparent;color:var(--ink)}#agreego{background:var(--blue);color:var(--on)}
 </style>
 <script>
 try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{document.documentElement.dataset.theme='light'}
@@ -63,16 +67,18 @@ try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(match
 <label>Category<select id="cat"><option value="">Choose…</option><option value="hi">Hinges</option><option value="de">Door edge</option><option value="st">Jamb</option><option value="fp">Door face</option><option value="cu">Custom (blank)</option></select></label>
 <label id="subrow" hidden>Type<select id="type"></select></label>
 <form id="form"></form>
-<p id="warn" role="status"></p><p id="info"></p>
-<div class="actions"><label>Units<select id="units"><option value="1">mm</option><option value="25.4">inches</option></select></label><div id="shop"></div><p id="msg" role="alert"></p>
+<p id="info"></p>
+<div class="actions"><p id="warn" role="status"></p><label>Units<select id="units"><option value="1">mm</option><option value="25.4">inches</option></select></label><div id="shop"></div><p id="msg" role="alert"></p>
 <button id="gen">Generate STL</button><button id="dl" disabled>Download STL</button><div id="audit" role="status" hidden></div>
 <a class="coffee" href="https://buymeacoffee.com/DarkHorseCarpentry" target="_blank" rel="noopener">&#9749; Buy me a coffee</a>
 <button type="button" id="share">Copy share link</button><p id="linknote" role="status"></p></div>
 </section>
-<section><div class="notices">
+<section><button type="button" id="pdf" disabled>Download PDF check sheet</button>
+<div class="notices">
 <p style="color:#a11"><b>Use a guide bushing, not a bearing bit.</b> A bearing can create enough heat to melt a plastic template.</p>
 <p><small><b>Use at your own risk.</b> No warranty. Check all dimensions, test on scrap and follow your router’s safety instructions; you are responsible for any injury or damage.</small></p>
-<p><small>Built with OpenSCAD (GPL, <a href="vendor/OPENSCAD-COPYING.txt">license</a>).</small></p>
+<p><small>Free for your own use, including paid jobs. Selling templates, prints or STL files needs written permission. <a href="#" id="readterms">Terms of use</a></small></p>
+<p><small>Built with OpenSCAD 2025.01.19 (GPL, <a href="vendor/OPENSCAD-COPYING.txt">license</a>, <a href="vendor/SOURCE.md">source</a>). This app’s code is free and source-available (<a href="LICENSE.md">PolyForm Shield</a>).</small></p>
 </div>
 <div id="steps" hidden><button type="button" data-step="shallow">1 · Shallow pocket</button><button type="button" data-step="deep">2 · Deep pocket</button></div>
 <svg id="finish" role="img" aria-label="Finished mortise"></svg><button type="button" id="lipfix" hidden></button>
@@ -81,7 +87,7 @@ try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(match
 <h2>How to make a door mortise router template</h2>
 <ol>
 <li><b>Measure/Enter</b> your hardware: mortise width, length and corner radius.</li>
-<li><b>Set the backset:</b> the distance from the fence to the centre of the mortise.</li>
+<li><b>Set the backset</b> as described beside the field. It is measured differently for each kind of hardware.</li>
 <li><b>Enter your router bit and guide bushing diameters.</b> The template window size depends on both.</li>
 <li><b>Generate and check</b> the drawings and 3D preview, then download the STL.</li>
 <li><b>3D print</b> it with the top face down on the print bed, fence pointing up.</li>
@@ -89,8 +95,29 @@ try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(match
 <li><b>Test on scrap</b> before cutting your door or jamb.</li>
 </ol>
 <p><b>Advanced:</b> fence bevel, clamp slots, individual corner radii, jamb stop step and a locked template length for reusing screw holes.</p>
-</div></section>
+</div>
+<details id="terms"><summary>Terms of use (version 1, 28 December 2026)</summary>
+<ol>
+<li>This is a free beta tool from Dark Horse Design.</li>
+<li>You may use templates you generate for your own work, including paid jobs.</li>
+<li>Without written permission you may not sell, stock or advertise templates, prints or STL files made with this tool. A print shop may make a one-off from a file its customer brings in.</li>
+<li>Preset sizes are starting points, not manufacturer data. Measure the print with calipers, check it against your hardware and test on scrap before cutting.</li>
+<li>Use a guide bushing, not a bearing bit, and follow your router maker’s safety instructions.</li>
+<li>There is no warranty. As far as the law allows, Dark Horse Design is not liable for injury, damage or loss.</li>
+<li>The code is licensed separately: this app under PolyForm Shield, OpenSCAD under the GPL.</li>
+<li>If these terms change, you will be asked to accept them again before downloading.</li>
+</ol></details></section>
 <section style="position:relative"><div id="bedwarn" role="alert" hidden></div><div id="view"></div></section>
 </main>
+<dialog id="agree" aria-labelledby="agreetitle">
+<h2 id="agreetitle">Before you download</h2>
+<ul>
+<li>Measure the print with calipers before you use it.</li>
+<li>Test on scrap. You use this at your own risk.</li>
+<li>Selling templates, prints or STL files needs written permission.</li>
+</ul>
+<label class="tick"><input type="checkbox" id="agreebox"> <span>I agree to the <a href="#terms" id="termslink">terms of use</a></span></label>
+<p><button type="button" id="agreego" disabled>Download</button> <button type="button" id="agreeno">Cancel</button></p>
+</dialog>
 <script type="module" src="app.js"></script>
 </body></html>

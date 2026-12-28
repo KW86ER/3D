@@ -106,17 +106,20 @@ export const isTwoStep = q => isLock(q) || (q.cat === 'hi' && q.htype === 'hidde
 export const NO_OVERRIDES = { hw: 0, hdw: 0, hl: 0, hd: 0, hr: 0, hdr: 0, hbs: 0, hds: 0, hdd: 0 };
 export const pockets = q => {
   const s = isLock(q) ? LOCK : HINGES[q.hmodel] || HINGES.t340;
+  // your figures: 0 = use the preset, -1 = you typed 0 (a square corner; refused for sizes)
+  const mine = (v, preset) => (v > 0 ? v : preset),
+    radius = (v, preset) => (v < 0 ? 0 : v || preset);
   return {
     ...s,
-    width: q.hw || s.width,
-    deepWidth: q.hdw || s.deepWidth || s.width,
-    shallow: q.hl || s.shallow,
-    deep: q.hd || s.deep,
-    r: q.hr || s.r,
-    deepR: q.hdr || s.deepR,
-    ds: q.hds || s.ds,
-    dd: q.hdd || s.dd,
-    dj: q.hdd || s.dj
+    width: mine(q.hw, s.width),
+    deepWidth: mine(q.hdw, s.deepWidth || s.width),
+    shallow: mine(q.hl, s.shallow),
+    deep: mine(q.hd, s.deep),
+    r: radius(q.hr, s.r),
+    deepR: radius(q.hdr, s.deepR),
+    ds: mine(q.hds, s.ds),
+    dd: mine(q.hdd, s.dd),
+    dj: mine(q.hdd, s.dj)
   };
 };
 // Schlage 10-026 full lip: 1-5/8" wide less a 1-1/8" lip leaves this much plate behind the screw centres
@@ -184,10 +187,10 @@ export const STRIKES = {
   dead: { name: 'Deadbolt', width: 28.575, length: 69.85, open: false },
   uk: { name: 'UK / EU latch', width: 25, length: 57, open: true, uk: true },
   // pocket door strikes: closed plates on a split jamb with a stop both sides; listed by plate size
-  pk1: { name: '1-1/8" × 2-1/4"', width: 28.575, length: 57.15, open: false, pocket: true },
-  pk2: { name: '1-1/16" × 2-1/2"', width: 26.9875, length: 63.5, open: false, pocket: true },
-  pk3: { name: '1" × 4-1/2"', width: 25.4, length: 114.3, open: false, pocket: true },
-  pk4: { name: '25 × 110 mm', width: 25, length: 110, open: false, pocket: true }
+  pk1: { name: 'Pocket 1-1/8" × 2-1/4"', width: 28.575, length: 57.15, open: false, pocket: true },
+  pk2: { name: 'Pocket 1-1/16" × 2-1/2"', width: 26.9875, length: 63.5, open: false, pocket: true },
+  pk3: { name: 'Pocket 1" × 4-1/2"', width: 25.4, length: 114.3, open: false, pocket: true },
+  pk4: { name: 'Pocket 25 × 110 mm', width: 25, length: 110, open: false, pocket: true }
 };
 
 // Flush pulls (mm): outline of the plate on the door face. Over about 210 mm won't fit a 256 mm bed.
@@ -207,7 +210,7 @@ export const PULLS = {
 // backset of a hidden hinge: yours, else the hinge's, else centred in the door
 export const setback = (q, p) => {
   const h = pockets(q);
-  return q.hbs || h.sb || q.door / 2 - h.width / 2 - (p.clearance || 0);
+  return (q.hbs > 0 && q.hbs) || h.sb || q.door / 2 - h.width / 2 - (p.clearance || 0);
 };
 // Turns the short answers (q) into template settings (p), one branch per kind of hardware.
 // A new template type needs: a branch here, its inputs in buildForm, and a finished-mortise drawing.

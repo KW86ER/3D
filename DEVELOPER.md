@@ -16,7 +16,8 @@ drawings, and OpenSCAD (WebAssembly, in the browser) makes a router template STL
 | presets.js | Hardware sizes, printer plates, and the q-to-p rules |
 | door_template.scad | The printed template |
 | audit.js | The CAM check |
-| share.js | Share links. Read its version rules before changing a setting |
+| share.js | Short link codes (and reading old long links). Read its code rules before changing a preset |
+| pdf.js | Minimal PDF writer for the check sheet (sheet and savePdf in app.js build its content) |
 | log.js | Optional logging of failed checks (off until FORM_LINK is set) |
 
 ## Decisions that look odd but are on purpose
@@ -29,8 +30,18 @@ drawings, and OpenSCAD (WebAssembly, in the browser) makes a router template STL
 - **Presets are named by dimensions, not hardware brand or model**, so users check their own hardware.
 - **Two-step hardware** makes two templates of the same length that share screw holes.
 
+- **Print tolerance belongs to the printer operator.** Drawings and the check sheet show the finished sizes
+  to aim for, `derive(true)` in app.js. The STL and printed size use `derive(false)`, which adds or removes
+  the tolerance. Do not show the compensated sizes to the user.
+- **A typed 0 in a preset pocket field** is stored as -1 in `q`, because 0 means "use the preset".
+  The form refuses it for sizes and backset, and accepts it for radius (square corners).
+- **Terms of use:** if the wording in index.html changes, raise `TERMS` in app.js (and the version and date
+  shown in index.html) so users are asked to accept again.
+
 ## Before you push a change
 
+    python tests/behaviour.py
+    python tests/codes.py
     python tests/baseline.py
 
 It must report `0 differ, 0 fail`. If you meant to change the output, check that only the cases you expect

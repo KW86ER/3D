@@ -104,7 +104,11 @@ step_x = step_pos > 0 ? step_pos + jamb_clearance - back_set - (double_stop ? to
 step_far = back_set + jamb_clearance - tolerance; // second stop, only with double_stop
 rabbet = !dados && rabbet_depth > 0;
 step_depth = rabbet ? rabbet_depth + tolerance : 0;
-fence_x = back_set + (story_pole ? story_width : 0); // fence inside face
+fence_x = back_set + (story_pole ? story_width : 0); // fence inside face, where it should print
+// Printed faces grow by the tolerance, so the fence face and a single stop face are modelled back by that much.
+// (The window already is, through bit_offset; the two stops of a split jamb are, in step_x and step_far.)
+fence_face = fence_x + tolerance;
+stop_x = step_pos > 0 && !double_stop ? step_x - tolerance : step_x;
 left_x = -(step_x + (rabbet ? ledge_width : 0));
 right_x = double_stop ? step_far + (rabbet ? ledge_width : 0) : fence_x + fence_thickness;
 
@@ -144,8 +148,8 @@ module t_hollow() {
            min(max(r_bottom_fence > 0 ? r_bottom_fence : inside_radius, least) + bit_offset, yn)];
     hull() {
         translate([x1 - shoulder, -yn]) square([0.01, 2 * yn]);
-        translate([fence_x - end[0], yn - end[0]]) circle(r = end[0]);
-        translate([fence_x - end[1], -yn + end[1]]) circle(r = end[1]);
+        translate([fence_face - end[0], yn - end[0]]) circle(r = end[0]);
+        translate([fence_face - end[1], -yn + end[1]]) circle(r = end[1]);
     }
 }
 
@@ -157,7 +161,7 @@ module plain_hollow() {
         for (c = corners) {
             // a radius under the bit's (entered as 0 = square) is cut at the bit radius
             r = max(c[2] > 0 ? c[2] : inside_radius, bit_diameter / 2 - clearance) + bit_offset;
-            translate([c[0] > 0 && open_side ? fence_x - r : c[0] * (width / 2 + bit_offset - r),
+            translate([c[0] > 0 && open_side ? fence_face - r : c[0] * (width / 2 + bit_offset - r),
                        c[1] * (height / 2 + bit_offset - r)])
                 circle(r = r);
         }
@@ -187,7 +191,7 @@ module v_mark(angle) {
 glyph_keys = "0123456789./-|DH";
 glyphs = [
     [[[1,0],[0,1],[0,5],[1,6],[3,6],[4,5],[4,1],[3,0],[1,0]]],
-    [[[1,5],[2,6],[2,0]], [[1,0],[3,0]]],
+    [[[1,4.984],[2,6],[2,0]], [[1,0],[3,0]]],
     [[[0,5],[1,6],[3,6],[4,5],[4,4],[0,0],[4,0]]],
     [[[0,6],[4,6],[2,3.5],[3,3.5],[4,2.5],[4,1],[3,0],[1,0],[0,1]]],
     [[[3,0],[3,6],[0,2],[4,2]]],
@@ -200,7 +204,7 @@ glyphs = [
     [[[0,0],[4,6]]],
     [[[1,3],[3,3]]],
     [[[2,-0.5],[2,6.5]]],
-    [[[0,0],[0,6],[2.5,6],[4,4.5],[4,1.484],[2.5,0],[0,0]]],
+    [[[0,0],[0,6],[2.5,6],[4,4.5],[4,1.5],[2.5,0],[0,0]]],
     [[[0,0],[0,6]], [[4,0],[4,6]], [[0,3],[4,3]]]
 ];
 
@@ -246,7 +250,7 @@ module router_template() {
 
         if (rabbet)
             translate([left_x - 1, -half_template_height - 1, -1])
-                cube([-step_x - left_x + 1, template_height + 2, step_depth + 1]);
+                cube([-stop_x - left_x + 1, template_height + 2, step_depth + 1]);
 
         if (rabbet && double_stop)
             translate([step_far, -half_template_height - 1, -1])
@@ -279,8 +283,8 @@ module router_template() {
         // Shear about the underside (z = 0): the root stays at the backset
         multmatrix([[1, 0, tan(fence_bevel), 0], [0, 1, 0, 0], [0, 0, 1, 0]])
         difference() {
-            translate([fence_x, -half_template_height, -fence_depth])
-                cube([fence_thickness, template_height, fence_depth]);
+            translate([fence_face, -half_template_height, -fence_depth])
+                cube([right_x - fence_face, template_height, fence_depth]);
 
             translate([fence_x - 1, 0, -fence_depth])
                 rotate([90, 0, 90])

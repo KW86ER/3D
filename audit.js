@@ -162,10 +162,10 @@ export function auditResult(p, svg, corners = []) {
   if (p.fence_depth > 0) {
     if (!fence.length) issues.push('The fence is missing from the model.');
     else {
-      const face = box(largest(fence)).x0;
+      const face = box(largest(fence)).x0 - p.tolerance; // as it will print
       shift = p.back_set - (face - pole);
       if (stop.length) {
-        const got = face - pole - box(largest(stop)).x0,
+        const got = face - pole - (box(largest(stop)).x0 - p.tolerance),
           set = p.step_pos + p.jamb_clearance;
         if (Math.abs(got - set) > LIMIT)
           issues.push(`Door face to stop step is ${got.toFixed(2)} mm, expected ${set.toFixed(2)} mm.`);
