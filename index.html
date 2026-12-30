@@ -37,7 +37,7 @@ button{cursor:pointer;border-radius:4px;font:600 14px/1.4 system-ui,sans-serif}b
 .actions{position:sticky;bottom:-14px;background:var(--panel);padding:1px 0 8px}
 .notices{border-left:3px solid var(--warn);padding:0 12px;margin-bottom:12px}.notices p{margin:6px 0}.notices p[style]{color:var(--warn)!important}
 .fineprint{margin-top:14px;border-top:1px solid var(--border);color:var(--muted);font-size:12px}.coach{margin:4px 0 8px;padding:8px 10px;border-radius:6px;background:var(--blue);color:var(--on);font-size:13px}.coach[hidden],#start[hidden],#sample[hidden]{display:none}
-#start h2{margin:4px 0;font-size:20px}#start li{margin:5px 0}.tostart{border:0;background:none;padding:0;color:var(--blue);text-decoration:underline;font:inherit}
+#start h2{margin:4px 0;font-size:20px}#start table{border-collapse:collapse;width:100%}#start th,#start td{border:1px solid var(--border);padding:5px 8px;text-align:left}#start li{margin:5px 0}.tostart{border:0;background:none;padding:0;color:var(--blue);text-decoration:underline;font:inherit}
 #sample{position:absolute;inset:14px;display:flex;flex-direction:column;justify-content:center;align-items:center;pointer-events:none;overflow:hidden}#sample span{font:800 clamp(48px,8vw,128px)/1 system-ui,sans-serif;letter-spacing:.12em;color:var(--ink);opacity:.2;transform:rotate(-28deg)}#sample .coach{position:absolute;bottom:8px;left:8px;right:8px;text-align:center}
 body.landing #side{background:color-mix(in srgb,var(--ink) 16%,var(--panel))}body.landing #side>label:first-child{background:var(--panel);outline:3px solid var(--blue);outline-offset:3px;border-radius:2px;font-weight:600}
 #info{position:absolute;left:-9999px;top:0;width:320px}/* off screen: the PDF check sheet reads it */
@@ -118,6 +118,21 @@ try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(match
 <li><b>Read the drawings.</b> The mortise drawing shows what will be cut in the door.</li>
 <li><b>Generate the STL</b> and wait for the virtual cut test to pass, then download. Save the PDF check sheet with it.</li>
 </ol>
+<h3>Print settings</h3>
+<p><b>A starting baseline, not gospel.</b> A template needs to stay flat and true, so print it heavy, then adjust for your printer and filament.</p>
+<table>
+<tr><th>Setting</th><th>0.4 nozzle</th><th>0.6 nozzle</th></tr>
+<tr><td>Layer height</td><td>0.20 mm</td><td>0.30 mm</td></tr>
+<tr><td>Wall loops</td><td>6</td><td>4</td></tr>
+<tr><td>Top / bottom layers</td><td>6 / 6</td><td>5 / 5</td></tr>
+<tr><td>Infill</td><td>25–30% gyroid</td><td>25–30% gyroid</td></tr>
+</table>
+<ul>
+<li><b>Calibrate with the settings you’ll use.</b> A new nozzle size or filament means a new calibration check.</li>
+<li><b>Turn on elephant foot compensation.</b> The top face prints on the bed, and a flared first layer tightens the window where the bushing enters.</li>
+<li><b>Long templates:</b> use a brim if the ends lift, and let the print cool on the bed before you pull it.</li>
+<li><b>Check the thickness.</b> Layer height can shift it slightly, so measure the print before you set the plunge depth.</li>
+</ul>
 <h3>Print and check</h3>
 <ol>
 <li>Print with the top face down on the bed and the fence pointing up. PLA works; PETG stands router heat better.</li>
