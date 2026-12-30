@@ -19,6 +19,8 @@ import {
   STRIKES,
   LIP_BEHIND,
   PULLS,
+  shown,
+  current,
   PRINTERS,
   HINGES,
   bedEnd,
@@ -234,12 +236,12 @@ function buildForm() {
     (HINTS[k] ? `<small>${HINTS[k]}</small>` : '');
   const open = $('adv')?.open;
   const preset = isPreset(),
-    uk = q.size.startsWith('uk');
+    uk = !!SIZES[q.size].recess;
   const num = (k, name, v) =>
     `<label>${name}<input type="number" step="any" name="q_${k}" value="${v ? show(v) : ''}" ${['back', 'sb', 'depth'].includes(k) ? 'placeholder="auto"' : ''}></label>`;
   const opts = (list, cur) =>
     list.map(([v, t]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`).join('');
-  const plates = Object.entries(PLATES).filter(e => e[1].type === q.type);
+  const plates = Object.entries(PLATES).filter(e => e[1].type === q.type && shown('plates', e[0], q.plate));
   const edgeQuick = () =>
     `<label>Plate size<select name="q_plate">${[...new Set(plates.map(e => e[1].group))]
       .map(
@@ -260,7 +262,7 @@ function buildForm() {
         g =>
           `<optgroup label="${g}">${opts(
             Object.entries(SIZES)
-              .filter(e => e[1].group === g)
+              .filter(e => e[1].group === g && shown('sizes', e[0], q.size))
               .map(([k, v]) => [k, v.name]),
             q.size
           )}</optgroup>`
@@ -291,7 +293,7 @@ function buildForm() {
         g =>
           `<optgroup label="${g}">${opts(
             Object.entries(PULLS)
-              .filter(e => e[1].group === g)
+              .filter(e => e[1].group === g && shown('pulls', e[0], q.pull))
               .map(([k, v]) => [k, v.name.replaceAll('"', '&quot;')]),
             q.pull
           )}</optgroup>`
@@ -305,7 +307,9 @@ function buildForm() {
   const h = pockets(q);
   const hiddenQuick = () =>
     `<label>Plate size<select name="q_hmodel">${opts(
-      Object.entries(HINGES).map(([k, v]) => [k, v.name]),
+      Object.entries(HINGES)
+        .filter(e => shown('hinges', e[0], q.hmodel))
+        .map(([k, v]) => [k, v.name]),
       q.hmodel
     )}</select></label>` +
     num('door', 'Door thickness', q.door) +
@@ -361,7 +365,7 @@ function buildForm() {
                 ([g, pocket]) =>
                   `<optgroup label="${g}">${opts(
                     Object.entries(STRIKES)
-                      .filter(e => !!e[1].pocket === pocket)
+                      .filter(e => !!e[1].pocket === pocket && shown('strikes', e[0], q.strike))
                       .map(([k, v]) => [k, v.name.replaceAll('"', '&quot;')]),
                     q.strike
                   )}</optgroup>`
@@ -375,7 +379,8 @@ function buildForm() {
               q.htype
             );
   $('subrow').hidden = !preset;
-  $('cat').value = q.cat;
+  $('cat').value = landing ? '' : q.cat;
+  document.querySelectorAll('[data-wiki]').forEach(e => (e.hidden = e.dataset.wiki !== q.cat));
   $('form').hidden = !q.cat;
   const printers = Object.entries(PRINTERS);
   $('shop').innerHTML =
@@ -397,7 +402,7 @@ function buildForm() {
       : FIELDS.filter(f => SIMPLE.includes(f[0]) && !SHOP.includes(f[0]))
           .map(field)
           .join('')) +
-    `<small id="overnote" hidden>Shaded: an Advanced setting is overriding this. Change it here to cancel.</small><details id="adv" ${open ? 'open' : ''}><summary id="advsum"></summary><button type="button" id="reset">Reset advanced settings</button>${(q.cat === 'hi' && !isHidden()) || (q.cat === 'st' && STRIKES[q.strike].open) ? '<br><small>With the window open to the fence, mortise width and backset set only the closed side.</small>' : ''}${extras().map(field).join('')}<h3>Printer plate (custom)</h3>${num('bed_x', 'Plate width', q.bed_x)}${num('bed_y', 'Plate depth', q.bed_y)}</details>`;
+    `<small id="overnote" hidden>Shaded: an Advanced setting is overriding this. Change it here to cancel.</small><details id="adv" ${open ? 'open' : ''}><summary id="advsum"></summary><button type="button" id="reset">Reset advanced settings</button>${extras().filter(f => f[0] === 'clearance').map(f => field(f) + `<small>Added to each side of the mortise. Use it when you measured the hardware yourself (start at ${unit === 1 ? '0.25 mm' : '0.01 in'}). Leave at 0 when using the maker’s mortise sizes.</small>`).join('')}${(q.cat === 'hi' && !isHidden()) || (q.cat === 'st' && STRIKES[q.strike].open) ? '<br><small>With the window open to the fence, mortise width and backset set only the closed side.</small>' : ''}${extras().filter(f => f[0] !== 'clearance').map(field).join('')}<h3>Printer plate (custom)</h3>${num('bed_x', 'Plate width', q.bed_x)}${num('bed_y', 'Plate depth', q.bed_y)}</details>`;
   showLength();
   if ($('lockLen'))
     $('lockLen').onclick = () => {
@@ -415,6 +420,17 @@ function buildForm() {
   };
   lock();
 }
+// Settings in Advanced that differ from a fresh preset. base alone misses the ones a preset never sets
+// (template thickness, say), because it takes them from whatever is loaded, such as an opened link.
+function edited() {
+  const blankLink = q.cat === 'cu' && !base;
+  if (!isPreset() && !blankLink) return extras().filter(changed);
+  const fresh = Object.assign(Object.fromEntries(FIELDS.map(f => [f[0], f[2]])), HIDDEN);
+  apply(blankLink ? { ...q, cat: 'fp', corner: 0 } : q, fresh);
+  // an opened custom (blank) link: compare with what makeBlank() starts from
+  if (blankLink) return extras().filter(f => (f[0] === 'dados' ? p.dados : Math.abs(p[f[0]] - fresh[f[0]]) > 0.001));
+  return extras().filter(f => changed(f) || (fresh[f[0]] === f[2] && p[f[0]] !== f[2]));
+}
 const lock = () => {
   ['story_width', 'open_fence'].forEach(k => {
     const el = $('form').elements[k];
@@ -424,7 +440,7 @@ const lock = () => {
     const el = $('form').elements[k];
     if (el) el.disabled = p.dados;
   });
-  const n = extras().filter(changed).length;
+  const n = edited().length;
   $('advsum').textContent = n ? `Advanced (${n} changed)` : 'Advanced';
   shade();
 };
@@ -526,8 +542,9 @@ function problem(d) {
     return 'This strike is too close to the stop. Check the backset and door thickness.';
   if (d.step < minStep - 0.01)
     return `${d.rabbet ? 'Door thickness' : 'Template inside width'} must be at least ${n(p.step_pos ? minStep - p.jamb_clearance + p.back_set : minStep + d.fence)}.`;
-  if (d.rabbet && p.template_thick - d.depth < 5.99)
-    return `Stop height too large. Maximum ${n(p.template_thick - 6 - p.tolerance)} at this template thickness.`;
+  // judged on the printed thickness: the tolerance cut into the model grows back, so it must not block a stop height
+  if (d.rabbet && p.template_thick - p.rabbet_depth < 5.99)
+    return `Stop height too large. Maximum ${n(p.template_thick - 6)} at this template thickness.`;
   if (p.face_screws || p.fence_screws) {
     if (p.head_diameter <= p.screw_diameter || p.head_diameter > 14)
       return 'Screw head must be larger than the hole and no more than 14 mm.';
@@ -683,6 +700,31 @@ function frac(mm) {
 // FINISHED-MORTISE DRAWINGS. These show what ends up in the door, not the template: no bushing offset.
 // Each one must draw its outline with class="cut", because that outline is what audit.js checks the STL
 // against. If a drawing already warns about its own outside corners, put data-outside on that mark.
+// Corners chosen sharper than the bit can cut: the drawing keeps the router's arc and these red dotted
+// lines show what is left to chisel. Each diagram lists its corners; (sx, sy) points into the mortise.
+let squared = [];
+const corner = (x, y, sx, sy, wantedR) => {
+  if (wantedR + p.clearance < p.bit_diameter / 2 - 0.01) squared.push({ x, y, sx, sy, r: wantedR > 0.01 ? wantedR + p.clearance : 0 });
+};
+function chiselLines(f) {
+  if (!squared.length) return;
+  const svg = $('finish'),
+    [x, y, w, h] = svg.getAttribute('viewBox').split(' ').map(Number);
+  const path = squared
+    .map(({ x, y, sx, sy, r }) => {
+      const R = p.bit_diameter / 2,
+        bend = r ? `A${r} ${r} 0 0 ${sx * sy > 0 ? 0 : 1} ${x} ${y + sy * r}` : '';
+      return `M${x + sx * R} ${y}H${x + sx * r}${bend}V${y + sy * R}`;
+    })
+    .join('');
+  svg.setAttribute('viewBox', `${x} ${y} ${w} ${h + 2.6 * f}`);
+  svg.insertAdjacentHTML(
+    'beforeend',
+    `<path class="chisel" d="${path}" fill="none" stroke="#d0021b" stroke-width="${f / 5}" stroke-dasharray="${f / 3} ${f / 5}"/>
+    <text x="${x + w / 2}" y="${y + h + 1.2 * f}" text-anchor="middle" font-size="${f * 1.2}" font-weight="bold" stroke="none" style="fill:#d0021b">Red dotted corners: chisel to the line.</text>`
+  );
+}
+
 // The finished cut as seen on the door or jamb; the fence edge is on the right, ends left open.
 // Dimensions from the mortise centre line out to each edge, above a mortise view
 function fromCentre(cx, edges, y, end, f, dim, label = '') {
@@ -708,6 +750,12 @@ function finished(d, f, dim) {
   const shape = d.open
     ? `M${edge} ${-H}H${-W + r}A${r} ${r} 0 0 0 ${-W} ${-H + r}V${H - r}A${r} ${r} 0 0 0 ${-W + r} ${H}H${edge}`
     : windowPath({ o: tol, w: 2 * W, h: 2 * H });
+  corner(-W, -H, 1, 1, wanted('r_top_far'));
+  corner(-W, H, 1, -1, wanted(d.open ? 'r_top_far' : 'r_bottom_far'));
+  if (!d.open) {
+    corner(W, -H, -1, 1, wanted('r_top_fence'));
+    corner(W, H, -1, -1, wanted('r_bottom_fence'));
+  }
   const rows = [
     ...(d.open
       ? [['Depth', -W, edge]]
@@ -746,6 +794,8 @@ function hingeDiagram(f, dim) {
     top = -H - 3 * f,
     bottom = H + 3 * f;
   const shape = `M${edge} ${-H}H${left + r}A${r} ${r} 0 0 0 ${left} ${-H + r}V${H - r}A${r} ${r} 0 0 0 ${left + r} ${H}H${edge}`;
+  corner(left, -H, 1, 1, wanted('r_top_far'));
+  corner(left, H, 1, -1, wanted('r_top_far'));
   const rows = [
     [face, left, 'Backset'],
     [left, edge, 'Width'],
@@ -796,6 +846,12 @@ function strikeDiagram(f, dim) {
   const shape = d.open
     ? open
     : `M${left + r} ${-H}H${right - r}A${r} ${r} 0 0 1 ${right} ${-H + r}V${H - r}A${r} ${r} 0 0 1 ${right - r} ${H}H${left + r}A${r} ${r} 0 0 1 ${left} ${H - r}V${-H + r}A${r} ${r} 0 0 1 ${left + r} ${-H}Z`;
+  // open strikes: the two closed-end corners, plus the body corners beside a narrow lip; closed: all four
+  for (const x of d.open ? (d.neck ? [left, xs] : [left]) : [left, right]) {
+    const sx = x === left ? 1 : -1;
+    corner(x, -H, sx, 1, wanted('r_top_far'));
+    corner(x, H, sx, -1, wanted('r_top_far'));
+  }
   const edgeLine = d.open ? `M${edge} ${top}V${-yn}M${edge} ${yn}V${bottom}` : `M${edge} ${top}V${bottom}`;
   const rows = [
     [face, left, p.double_stop ? 'To far face' : 'To stop-side face'],
@@ -849,6 +905,9 @@ function hiddenDiagram(f, dim) {
   const round = (w, r) => Math.min(cutRadius(r), w / 2);
   const shape = (w, len, r, on) =>
     `<rect ${on ? 'class="cut"' : ''} x="${-w / 2}" y="${-len / 2}" width="${w}" height="${len}" rx="${round(w, r)}" fill="${on ? '#e8d3a6' : 'none'}" ${on ? '' : `stroke-dasharray="${f / 2}"`}/>`;
+  const [pw, pl] = deep ? [W, D] : [C, S];
+  for (const sx of [1, -1])
+    for (const sy of [1, -1]) corner((-sx * pw) / 2, (-sy * pl) / 2, sx, sy, r);
   const jamb = p.step_pos > 0 && p.rabbet_depth > 0,
     stop = other - p.jamb_clearance,
     head = jamb ? 9 : 6.5;
@@ -899,6 +958,8 @@ function edgeDiagram(f, dim) {
     [-C / 2, C / 2, 'Width'],
     [other, edge, 'Door thickness']
   ];
+  for (const sx of [1, -1])
+    for (const sy of [1, -1]) corner((-sx * C) / 2, -sy * H, sx, sy, wanted('r_top_far'));
   $('finish').setAttribute('viewBox', `${x0} ${top - 6.5 * f} ${width} ${bottom - top + (rows.length * 3.4 + 8.5) * f}`);
   $('finish').innerHTML = `<rect x="${other}" y="${top}" width="${A}" height="${bottom - top}" fill="#e8d3a6" opacity=".35"/>
     <rect x="${-C / 2}" y="${-H}" width="${C}" height="${B}" rx="${Math.min(F, C / 2)}" style="fill:var(--panel)"/>
@@ -991,12 +1052,14 @@ function draw(model) {
   $('lipfix').textContent = q.chisel
     ? 'Undo: rout the full lip, with rounded corners'
     : 'Solve it: narrow the lip and chisel to size';
+  squared = [];
   if (d.blank) $('finish').innerHTML = '';
   else if (isHidden()) hiddenDiagram(f, dim);
   else if (q.cat === 'de') edgeDiagram(f, dim);
   else if (q.cat === 'st') strikeDiagram(f, dim);
   else if (m) hingeDiagram(f, dim);
   else finished(d, f, dim);
+  if (!d.blank) chiselLines(f);
   const u = unit === 1 ? 'mm' : 'in';
   $('info').innerHTML = d.blank
     ? `<b>Blank template:</b> no window yet. Enter a mortise width and length to cut one.<br>${printSize(...printed, u)}`
@@ -1206,16 +1269,17 @@ function snapshot(jobs) {
 function showCheck() {
   const here = checked && checked.keys.includes(JSON.stringify(p)) && !$('dl').disabled ? checked : null;
   $('audit').hidden = !here;
+  $('failnote').hidden = here?.state !== 'bad';
   markLost(here);
   if (!here) return;
   $('audit').className = here.state;
   $('audit').innerHTML =
     here.state === 'ok'
-      ? '✓ Checked: the STL cuts what the drawing shows.'
+      ? '✓ Virtual cut test passed: the STL cuts what the drawing shows.'
       : here.state === 'wait'
-        ? 'Checking the STL against the drawing…'
+        ? 'Running the virtual cut test…'
         : here.state === 'skip'
-          ? 'The automatic check could not run. Measure the print and test on scrap.'
+          ? 'The virtual cut test could not run. Measure the print and test on scrap.'
           : `<b>Something isn’t right with this template. Don’t cut a door with it.</b><br>${sent.has(here.link) ? 'A report was sent for review.' : 'Copy the report and send it in for review.'}<ul></ul><button type="button" id="report">Copy report</button>`;
   if (here.state !== 'bad') return;
   here.issues.forEach(t =>
@@ -1375,7 +1439,9 @@ function fileName() {
     hi: 'butt-hinge',
     de: { face: 'faceplate', pull: 'edge-pull', pocket: 'pocket-lock' }[q.type],
     fp: 'flush-pull',
-    st: { t: 't-strike', lip: 'full-lip-strike', dead: 'deadbolt-strike', uk: 'latch-strike' }[q.strike] || 'pocket-strike',
+    st:
+      { t: 't-strike', lip: 'full-lip-strike', dead: 'deadbolt-strike', uk: 'latch-strike' }[STRIKES[q.strike].like || q.strike] ||
+      'pocket-strike',
     cu: 'custom'
   }[q.cat];
   if (!(p.width > 0 && p.height > 0)) return 'blank-template';
@@ -1428,7 +1494,7 @@ const narrow = matchMedia('(max-width:1000px)');
 function placeNotices() {
   const n = document.querySelector('.notices');
   if (narrow.matches) document.querySelector('.actions').before(n);
-  else $('pdf').after(n);
+  else $('steps').before(n);
 }
 narrow.addEventListener('change', placeNotices);
 placeNotices();
@@ -1442,11 +1508,12 @@ function checks(d) {
     add = (name, from, to, at) => rows.push({ name, from, to, at, value: Math.abs(to - from) });
   if (d.open) add('Window: far edge to fence face', -d.w / 2, d.fence, d.neck ? d.neck.y / 2 : d.h / 4);
   else add('Window width', -d.w / 2, d.w / 2, d.h / 4);
+  rows.at(-1).inside = true; // inside sizes show how much the print grew: the calibration uses them
   add('Window length', -d.h / 2, d.h / 2, -d.w / 4);
-  rows.at(-1).upright = true;
-  if (d.neck) add('Lip window length', -d.neck.y, d.neck.y, (d.neck.x + d.fence) / 2), (rows.at(-1).upright = true);
+  Object.assign(rows.at(-1), { upright: true, inside: true });
+  if (d.neck) add('Lip window length', -d.neck.y, d.neck.y, (d.neck.x + d.fence) / 2), Object.assign(rows.at(-1), { upright: true, inside: true });
   if (!d.open && !p.double_stop && p.fence_depth > 0) add('Window edge to fence face', d.w / 2, d.fence, -d.h * 0.25);
-  if (d.rabbet && p.double_stop) add('Between the two stop faces', -d.step, d.stepFar, d.h * 0.38);
+  if (d.rabbet && p.double_stop) add('Between the two stop faces', -d.step, d.stepFar, d.h * 0.38), (rows.at(-1).inside = true);
   else if (d.rabbet && p.step_pos && p.fence_depth > 0) add('Fence face to stop face', -d.step, d.fence, d.h * 0.38);
   rows.forEach((r, i) => (r.mark = 'ABCDEFGH'[i]));
   if (d.rabbet) rows.push({ mark: 'ABCDEFGH'[rows.length], name: 'Stop height (see section)', value: p.rabbet_depth, over: 0.25 });
@@ -1614,14 +1681,27 @@ $('pdf').onclick = () => agreed(savePdf);
 new MutationObserver(() => ($('pdf').disabled = $('dl').disabled)).observe($('dl'), { attributes: true, attributeFilter: ['disabled'] });
 
 // flush pulls, T-strikes and pocket door hardware start square; everything else starts at the usual radius
+// choosing from the menus always lands on the preset that is current; a saved link keeps the one it names
+function freshen() {
+  q.size = current('sizes', q.size);
+  q.hmodel = current('hinges', q.hmodel);
+  q.strike = current('strikes', q.strike);
+  q.plate = current('plates', q.plate);
+  if (SIZES[q.size].recess) q.recess = SIZES[q.size].recess;
+  if (q.pull !== 'custom') {
+    q.pull = current('pulls', q.pull);
+    Object.assign(q, { pw: PULLS[q.pull].width, ph: PULLS[q.pull].length });
+  }
+}
 const cornerFor = () =>
   q.cat === 'fp' || (q.cat === 'st' && (q.strike === 't' || STRIKES[q.strike].pocket)) || (q.cat === 'de' && q.type === 'pocket')
     ? 0
     : START.corner;
 $('type').onchange = e => {
+  closeAdv();
   if (q.cat === 'de' && (q.type === 'mortise' || e.target.value === 'mortise')) {
     q.type = e.target.value;
-    q.plate = Object.keys(PLATES).find(k => PLATES[k].type === q.type) || q.plate;
+    q.plate = Object.keys(PLATES).find(k => PLATES[k].type === q.type && shown('plates', k)) || q.plate;
     q.bevel = BEVEL[q.type];
     q.corner = cornerFor();
     q.pocket = 'shallow';
@@ -1660,7 +1740,7 @@ $('type').onchange = e => {
   }
   if (q.cat !== 'de') return;
   q.type = e.target.value;
-  q.plate = Object.keys(PLATES).find(k => PLATES[k].type === q.type);
+  q.plate = Object.keys(PLATES).find(k => PLATES[k].type === q.type && shown('plates', k));
   q.bevel = BEVEL[q.type];
   q.corner = cornerFor();
   usePreset(plateKeep().filter(x => x !== 'fence_bevel'));
@@ -1669,7 +1749,11 @@ $('type').onchange = e => {
   sync();
 };
 $('cat').onchange = e => {
+  if (!e.target.value) return goStart();
+  setLanding(false);
+  closeAdv();
   q.cat = e.target.value;
+  freshen();
   Object.assign(q, NO_OVERRIDES);
   q.pocket = 'shallow';
   q.corner = cornerFor();
@@ -1684,6 +1768,10 @@ $('cat').onchange = e => {
   buildForm();
   update();
   sync2();
+};
+// Advanced starts closed for each new preset or link; its summary still counts what is changed
+const closeAdv = () => {
+  if ($('adv')) $('adv').open = false;
 };
 // a different plate size changes how much clamp room fits, so the end length is worked out again
 const plateKeep = () => KEEP.filter(x => x !== 'end_face');
@@ -1746,8 +1834,10 @@ $('form').oninput = e => {
           ? plateKeep()
           : KEEP;
     usePreset([...keep, ...overridden().filter(x => !drives(k).includes(x))]);
-    if (['size', 'plate', 'pull', 'hmodel'].includes(k)) buildForm();
-    else refresh();
+    if (['size', 'plate', 'pull', 'hmodel'].includes(k)) {
+      closeAdv();
+      buildForm();
+    } else refresh();
     update();
     sync();
     return;
@@ -1833,6 +1923,16 @@ function makeBlank() {
 }
 let autoEnd = null; // the custom plate's end length, while it is still ours to adjust
 
+// LANDING PAGE: a first visit shows a sample with everything but the category menu greyed out.
+let landing = false;
+function setLanding(on) {
+  landing = on;
+  document.body.classList.toggle('landing', on);
+  ['start', 'sample', 'coachcat'].forEach(id => ($(id).hidden = !on));
+  [$('subrow'), $('form'), $('info'), document.querySelector('.actions')].forEach(e => (e.inert = on));
+  if (on) $('cat').value = '';
+}
+
 let opened = false,
   loaded = false;
 function loadLink() {
@@ -1840,7 +1940,10 @@ function loadLink() {
     first = !opened && !link;
   opened = true;
   // first visit without a shared link: open on a hidden hinge, to show what the app does
-  if (first) Object.assign(q, { cat: 'hi', htype: 'hidden' });
+  if (first) {
+    freshen();
+    Object.assign(q, { cat: 'hi', htype: 'hidden' });
+  }
   if (link) {
     FIELDS.forEach(f => (p[f[0]] = f[2])); // settings newer than the link keep their defaults
     Object.assign(p, HIDDEN);
@@ -1858,11 +1961,12 @@ function loadLink() {
     base = { ...p };
     apply(q, base);
   } // keep the link's values; just note the preset's
+  setLanding(first);
+  closeAdv();
   buildForm();
   update();
   if (first && !$('gen').disabled) $('gen').click(); // show the 3D model straight away
   $('linknote').textContent = link ? link.warning : '';
-  if (link && extras().some(changed)) $('adv').open = true; // never hide loaded settings
 }
 
 $('share').onclick = async () => {
@@ -1874,5 +1978,89 @@ $('share').onclick = async () => {
     $('linknote').textContent = 'Copy the link from the address bar.';
   }
 };
+// PRINTER CALIBRATION: every face of the model is set back by the print tolerance, so an inside size prints
+// off target by twice the difference between the tolerance used and the one this printer and filament need.
+let calRows = [],
+  calNew = null;
+const calNum = mm => (unit === 1 ? mm.toFixed(2) : (mm / 25.4).toFixed(3));
+function calOpen() {
+  const d = derive(true),
+    u = unit === 1 ? 'mm' : 'in';
+  calRows = problem(derive()) ? [] : checks(d).filter(r => r.inside);
+  $('caldesign').textContent = calRows.length
+    ? `This design: ${fileName().replace(/_/g, ' ')}`
+    : 'This design has no window to measure. Choose a template with a mortise window.';
+  $('calwas').value = calNum(p.tolerance);
+  $('calwas').disabled = !calRows.length;
+  $('calrows').replaceChildren(
+    ...calRows.map(r => {
+      const label = document.createElement('label'),
+        input = Object.assign(document.createElement('input'), { type: 'number', step: 'any', min: 0, placeholder: 'measured' });
+      label.append(`${r.mark}. ${r.name}: target ${calNum(r.value)} ${u}`, input);
+      return label;
+    })
+  );
+  calWork();
+  $('cal').showModal();
+}
+function calWork() {
+  const u = unit === 1 ? 'mm' : 'in',
+    was = $('calwas').value === '' ? NaN : +$('calwas').value * unit,
+    inputs = [...$('calrows').querySelectorAll('input')],
+    got = calRows.flatMap((r, i) => (+inputs[i].value > 0 ? [{ ...r, measured: +inputs[i].value * unit }] : []));
+  const say = text => ($('calresult').textContent = text);
+  calNew = null;
+  $('calsave').hidden = true;
+  $('calnote').textContent = '';
+  if (!got.length || !(was >= 0)) return say('');
+  const wrong = got.find(r => Math.abs(r.measured - r.value) > 2);
+  if (wrong) return say(`${wrong.mark} is more than ${calNum(2)} ${u} from its target. Check the figure, the units and that this is the design you printed.`);
+  const each = got.map(r => was + (r.value - r.measured) / 2),
+    need = each.reduce((a, b) => a + b, 0) / each.length,
+    good = Math.abs(need - was) < 0.05;
+  calNew = good ? was : Math.min(1, Math.max(0, +(Math.round(need * 20) / 20).toFixed(2)));
+  const text = good
+    ? `Congratulations, your printer setting is correct. Keep print tolerance at ${calNum(was)} ${u}.`
+    : `Set print tolerance to ${calNum(calNew)} ${u} (it was ${calNum(was)} ${u}). The window printed ${need > was ? 'small' : 'large'}. Print again and re-check.`;
+  const extra = [
+    Math.max(...each) - Math.min(...each) > 0.1
+      ? 'Your measurements disagree with each other. Measure again. If they still do, the cause is shrinkage or printer axis calibration, which tolerance cannot fix.'
+      : '',
+    need < -0.025 || need > 0.6 ? 'That is outside the usual range. Check your filament flow setting.' : '',
+    got.length < calRows.length ? 'Fill in every size for a better result.' : ''
+  ];
+  say([text, ...extra].filter(Boolean).join(' '));
+  $('calsave').hidden = false;
+  $('caluse').textContent = `Use ${calNum(calNew)} ${u}`;
+}
+function calUse() {
+  p.tolerance = calNew;
+  remember({ tolerance: p.tolerance });
+  usePreset([...(isHidden() ? plateKeep() : KEEP), ...overridden()]);
+  buildForm();
+  update();
+  sync();
+  $('calnote').textContent = 'Saved on this device. Generate the STL again before printing.';
+}
+$('calopen').onclick = calOpen;
+$('cal').oninput = calWork;
+$('caluse').onclick = calUse;
+$('callink').onclick = async () => {
+  calUse();
+  try {
+    await navigator.clipboard.writeText(location.href);
+    $('calnote').textContent = 'Link copied. Generate the STL again before printing.';
+  } catch {
+    $('calnote').textContent = `Copy this link: ${location.href}`;
+  }
+};
+// back to the landing page: a fresh load without the design in the address
+function goStart() {
+  history.replaceState(null, '', location.pathname + location.search);
+  location.reload();
+}
+document.querySelectorAll('.tostart').forEach(b => (b.onclick = goStart));
+$('simwhat').onclick = () => $('simhelp').showModal();
+$('failnote').onclick = () => $('audit').scrollIntoView({ block: 'center', behavior: 'smooth' });
 addEventListener('hashchange', loadLink);
 loadLink();

@@ -1,7 +1,14 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Door router template maker</title>
+<title>Door Hinge, Latch &amp; Strike Router Template Maker (Free STL) | Dark Horse Design</title>
+<meta name="description" content="Free online maker for 3D printed door router templates: butt and hidden hinges, latches, mortise locks, strikes and flush pulls. Enter your sizes, download the STL.">
+<link rel="canonical" href="https://kw86er.github.io/3D/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Dark Horse Design">
+<meta property="og:title" content="Door router template maker: 3D printed mortising jigs"><meta property="og:description" content="Free online maker for 3D printed door router templates: butt and hidden hinges, latches, mortise locks, strikes and flush pulls. Enter your sizes, download the STL.">
+<meta property="og:url" content="https://kw86er.github.io/3D/"><meta property="og:image" content="https://kw86er.github.io/3D/guides/img/social.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "Door Router Template Maker", "url": "https://kw86er.github.io/3D/", "description": "Free online maker for 3D printed door router templates: butt and hidden hinges, latches, mortise locks, strikes and flush pulls. Enter your sizes, download the STL.", "applicationCategory": "DesignApplication", "operatingSystem": "Any web browser", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "image": "https://kw86er.github.io/3D/guides/img/social.jpg", "publisher": {"@type": "Organization", "name": "Dark Horse Design", "url": "https://kw86er.github.io/3D/", "logo": "https://kw86er.github.io/3D/logo.png"}}</script>
 <style>
 :root{color-scheme:light;--bg:#eef0f3;--panel:#fff;--ink:#0d0f14;--muted:#566074;--border:#c9d0db;--navy:#0f2447;--blue:#1d5fc4;--on:#fff;
 --line:#0d0f14;--dim:#1d5fc4;--solid:#d3ddec;--grid:#dfe5ee;--model:#aebbd0;--edge:#0f2447;--warn:#a3121f;--view1:#fff;--view2:#d8dee8}
@@ -20,14 +27,21 @@ input[type=checkbox]{width:18px;height:18px}input:disabled{opacity:.4}
 a{color:var(--blue)}small{color:var(--muted)}
 summary{cursor:pointer;font-weight:600;margin:10px 0}h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--blue);border-bottom:1px solid var(--border);margin:16px 0 6px;padding-bottom:3px}
 button{cursor:pointer;border-radius:4px;font:600 14px/1.4 system-ui,sans-serif}button:disabled{opacity:.4;cursor:default}
-#gen,#dl,.coffee{display:block;width:100%;padding:9px;margin-top:8px;border-radius:4px;border:1px solid var(--blue);font:600 14px/1.4 system-ui,sans-serif;text-align:center}
+#gen,#dl,.coffee{display:block;width:100%;padding:5px;margin-top:6px;border-radius:4px;border:1px solid var(--blue);font:600 14px/1.4 system-ui,sans-serif;text-align:center}
 #gen{background:var(--blue);color:var(--on)}#dl{background:transparent;color:var(--ink)}
 .coffee{background:#fd0;border-color:#fd0;color:#000;text-decoration:none}
+.row{display:flex;gap:6px}.actions hr{border:0;border-top:2px solid var(--border);margin:0 0 6px}.actions #warn,.actions #msg{margin:2px 0}.actions input,.actions select{padding:2px 6px}
 #reset,#lockLen{margin:4px 0;padding:7px 12px;background:transparent;color:var(--blue);border:1px solid var(--blue)}
-#share{display:block;margin:8px auto 0;padding:2px;background:none;border:0;color:var(--muted);font-weight:400;font-size:13px;text-decoration:underline}
+#share{display:block;margin:4px auto 0;padding:2px;background:none;border:0;color:var(--muted);font-weight:400;font-size:13px;text-decoration:underline}
 #linknote,#warn{color:var(--muted);margin:4px 0;text-align:center}#msg{white-space:pre-wrap;color:var(--warn)}#msg:empty,#linknote:empty{display:none}
 .actions{position:sticky;bottom:-14px;background:var(--panel);padding:1px 0 8px}
 .notices{border-left:3px solid var(--warn);padding:0 12px;margin-bottom:12px}.notices p{margin:6px 0}.notices p[style]{color:var(--warn)!important}
+.fineprint{margin-top:14px;border-top:1px solid var(--border);color:var(--muted);font-size:12px}.coach{margin:4px 0 8px;padding:8px 10px;border-radius:6px;background:var(--blue);color:var(--on);font-size:13px}.coach[hidden],#start[hidden],#sample[hidden]{display:none}
+#start h2{margin:4px 0;font-size:20px}#start li{margin:5px 0}.tostart{border:0;background:none;padding:0;color:var(--blue);text-decoration:underline;font:inherit}
+#sample{position:absolute;inset:14px;display:flex;flex-direction:column;justify-content:center;align-items:center;pointer-events:none;overflow:hidden}#sample span{font:800 clamp(48px,8vw,128px)/1 system-ui,sans-serif;letter-spacing:.12em;color:var(--ink);opacity:.2;transform:rotate(-28deg)}#sample .coach{position:absolute;bottom:8px;left:8px;right:8px;text-align:center}
+body.landing #side{background:color-mix(in srgb,var(--ink) 16%,var(--panel))}body.landing #side>label:first-child{background:var(--panel);outline:3px solid var(--blue);outline-offset:3px;border-radius:2px;font-weight:600}
+body.landing :is(#subrow,#form,#info,.actions){opacity:.3;filter:grayscale(1)}body.landing .actions{position:static;background:transparent}
+body.landing :is(#steps,#finish,#lipfix,#auditbox,#drawing,#section,.howto,#bedwarn){display:none!important}
 .howto{margin-top:18px;border-top:1px solid var(--border)}.howto h2{font-size:16px}.howto li{margin:6px 0}
 #view{height:520px;background:radial-gradient(circle at 50% 40%,var(--view1),var(--view2))}
 #finish{margin-bottom:12px}#finish,#drawing,#section{display:block;width:100%;height:auto;background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/20px 20px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/20px 20px}
@@ -41,13 +55,16 @@ main{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
 section{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 #view{height:100%;min-height:300px;overflow:hidden}
 }
-.actions label{margin:3px 0}[hidden]{display:none!important}
+.actions label{margin:2px 0}[hidden]{display:none!important}
 select[name=q_plate]{width:9.5em}select[name=q_pull]{width:12em}select[name=q_printer]{width:14em}label.over{background:rgba(200,40,40,.16);box-shadow:0 0 0 2px rgba(200,40,40,.55);border-radius:3px}#overnote{display:block;color:#b3261e}#overnote[hidden]{display:none}
 #lipfix{display:block;width:auto;margin:-12px auto 12px;background:none;border:0;padding:4px;color:var(--warn);text-decoration:underline;font:inherit;font-weight:600;cursor:pointer}#lipfix[hidden]{display:none}
 #bedwarn{position:absolute;top:22px;left:22px;right:22px;z-index:2;background:#b3261e;color:#fff;border-radius:6px;padding:10px 14px;text-align:center;font-size:14px;pointer-events:none}#bedwarn b{font-size:18px}#bedwarn[hidden]{display:none}
-#audit{font-size:12px;margin:2px 0 6px;color:#2b7a3d}#audit[hidden]{display:none}#audit.wait,#audit.skip{color:inherit;opacity:.7}#audit.bad{color:#b3261e;border:2px solid #b3261e;background:rgba(200,40,40,.1);border-radius:4px;padding:8px}#audit ul{margin:6px 0;padding-left:18px}#audit button{width:auto;margin:0}select[name=q_hmodel]{width:11em}#type{width:9.5em}
+#auditbox{margin:-6px 0 12px;text-align:center}.links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;margin:4px 0}.links button{border:0;background:none;padding:0;color:var(--blue);text-decoration:underline;font-weight:400;font-size:13px}
+#cal p{font-size:13px}#cal input{width:100px}#cal .calbuttons{display:flex;gap:8px;flex-wrap:wrap}.calbuttons button,#calclose{padding:7px 14px;border:1px solid var(--blue);background:transparent;color:var(--ink)}#caluse{background:var(--blue);color:var(--on)}#calresult{font-weight:600}#calresult:empty{display:none}#calsave[hidden]{display:none}
+#failnote{display:block;width:100%;margin-top:6px;padding:5px;border:2px solid #b3261e;background:rgba(200,40,40,.1);color:#b3261e;font-size:12px}#failnote[hidden]{display:none}
+#simhelp p,#simhelp li{font-size:13px}#simclose{padding:7px 16px;border:1px solid var(--blue);background:var(--blue);color:var(--on)}
+#audit{font-size:12px;margin:0 0 4px;color:#2b7a3d}#audit[hidden]{display:none}#audit.wait,#audit.skip{color:inherit;opacity:.7}#audit.bad{color:#b3261e;border:2px solid #b3261e;background:rgba(200,40,40,.1);border-radius:4px;padding:8px}#audit ul{margin:6px 0;padding-left:18px}#audit button{width:auto;margin:0}select[name=q_hmodel]{width:11em}#type{width:9.5em}
 #steps{display:flex;gap:6px;margin-bottom:8px}#steps button{flex:1;padding:8px;border:1px solid var(--blue);background:transparent;color:var(--blue)}#steps button[aria-pressed=true]{background:var(--blue);color:var(--on)}
-#pdf{display:block;width:100%;padding:9px;margin-bottom:12px;background:transparent;color:var(--blue);border:1px solid var(--blue)}
 #terms{margin-top:14px;font-size:13px}#terms li{margin:5px 0}
 dialog{max-width:420px;width:calc(100% - 32px);background:var(--panel);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:18px}dialog::backdrop{background:rgba(0,0,0,.55)}dialog h2{margin:0;font-size:17px}
 .tick{justify-content:flex-start}#agreego,#agreeno{padding:9px 16px;border:1px solid var(--blue);background:transparent;color:var(--ink)}#agreego{background:var(--blue);color:var(--on)}
@@ -63,28 +80,129 @@ try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(match
   <button type="button" id="theme">Dark mode</button>
 </header>
 <main>
-<section>
+<section id="side">
 <label>Category<select id="cat"><option value="">Choose…</option><option value="hi">Hinges</option><option value="de">Door edge</option><option value="st">Jamb</option><option value="fp">Door face</option><option value="cu">Custom (blank)</option></select></label>
+<p class="coach" id="coachcat" hidden>▲ <b>Start here.</b> Pick what you’re fitting and the rest of the panel opens up.</p>
 <label id="subrow" hidden>Type<select id="type"></select></label>
 <form id="form"></form>
 <p id="info"></p>
-<div class="actions"><p id="warn" role="status"></p><label>Units<select id="units"><option value="1">mm</option><option value="25.4">inches</option></select></label><div id="shop"></div><p id="msg" role="alert"></p>
-<button id="gen">Generate STL</button><button id="dl" disabled>Download STL</button><div id="audit" role="status" hidden></div>
+<div class="actions"><hr><p id="warn" role="status"></p><label>Units<select id="units"><option value="1">mm</option><option value="25.4">inches</option></select></label><div id="shop"></div><p id="msg" role="alert"></p>
+<div class="row"><button id="gen">Generate STL</button><button id="dl" disabled>Download STL</button></div>
+<button type="button" id="failnote" hidden>Cut test failed. Don’t cut with this template. See why ›</button>
 <a class="coffee" href="https://buymeacoffee.com/DarkHorseCarpentry" target="_blank" rel="noopener">&#9749; Buy me a coffee</a>
 <button type="button" id="share">Copy share link</button><p id="linknote" role="status"></p></div>
 </section>
-<section><button type="button" id="pdf" disabled>Download PDF check sheet</button>
-<div class="notices">
+<section><div class="notices">
 <p style="color:#a11"><b>Use a guide bushing, not a bearing bit.</b> A bearing can create enough heat to melt a plastic template.</p>
-<p><small><b>Use at your own risk.</b> No warranty. Check all dimensions, test on scrap and follow your router’s safety instructions; you are responsible for any injury or damage.</small></p>
-<p><small>Free for your own use, including paid jobs. Selling templates, prints or STL files needs written permission. <a href="#" id="readterms">Terms of use</a></small></p>
-<p><small>Built with OpenSCAD 2025.01.19 (GPL, <a href="vendor/OPENSCAD-COPYING.txt">license</a>, <a href="vendor/SOURCE.md">source</a>). This app’s code is free and source-available (<a href="LICENSE.md">PolyForm Shield</a>).</small></p>
-<p><small>This site uses Google Analytics, which sets cookies, to count visits and downloads. If a template cannot be generated or fails its check, the error and design link are sent to us (<a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">how Google uses Analytics data</a>).</small></p>
+<p><small><b>Use at your own risk.</b> Check all dimensions and test on scrap. <a href="#" id="readterms">Terms of use</a></small></p>
+</div>
+<div id="start" hidden>
+<h2>Get started</h2>
+<p><b>This site is for designing and 3D printing your own door machining templates</b>: router jigs for hinges, latches, locks, strikes and flush pulls.</p>
+<p>The app helps you design the STL file to print. Enter your hardware and door sizes, check the drawings, download the STL and print it, or have it printed. The print is your template: clamp or screw it to the door or jamb and rout with a guide bushing, as you would with a shop-made plywood jig.</p>
+<h3>What you need</h3>
+<ul>
+<li>A plunge router with a <b>guide bushing</b> (template guide) and a straight or spiral bit that fits inside it. The app starts at a 1/2″ bit in a 5/8″ bushing.</li>
+<li>An FDM 3D printer, or someone who will print for you.</li>
+<li>Calipers, clamps, #8 flat-head screws and an offcut the same thickness as your door.</li>
+<li>For open mortises (butt hinges and most strikes), a straight 3/4″ strip such as a 1×2 for the story backer.</li>
+</ul>
+<h3>Make the template</h3>
+<ol>
+<li><b>Pick a category</b> at the top left, then the type and size. Its own notes appear under the drawings.</li>
+<li><b>Check the figures against the hardware in your hand</b> or the maker’s data sheet. Preset sizes are a starting point.</li>
+<li><b>Set the fit.</b> Measured the hardware yourself? Add mortise clearance (top of Advanced). Working from the maker’s mortise sizes? Leave it at 0.</li>
+<li><b>Set up your shop figures:</b> bit, bushing, print tolerance and printer plate. They stay on this device.</li>
+<li><b>Read the drawings.</b> The mortise drawing shows what will be cut in the door.</li>
+<li><b>Generate the STL</b> and wait for the virtual cut test to pass, then download. Save the PDF check sheet with it.</li>
+</ol>
+<h3>Print and check</h3>
+<ol>
+<li>Print with the top face down on the bed and the fence pointing up. PLA works; PETG stands router heat better.</li>
+<li>Measure the window with calipers. On a new printer or filament, run <b>Calibrate your printer</b> and reprint if it asks.</li>
+</ol>
+<h3>Lay out and rout</h3>
+<ol>
+<li>Knife or pencil your centre line on tape. Line up the V notches in the template with it.</li>
+<li>Seat the fence tight to the door or jamb, then screw or clamp. A template that can creep will spoil the mortise.</li>
+<li>Set the plunge depth from the top of the template: template thickness plus the depth of the hardware.</li>
+<li><b>Make a test cut in scrap</b> and dry-fit the hardware.</li>
+<li>Take it down in shallow passes. Move the router clockwise inside the window, keep the base flat and let the bit stop before you lift.</li>
+<li>Square any corners your bit cannot reach with a sharp chisel. When you choose corners sharper than the bit, the mortise drawing marks them in red dotted lines.</li>
+</ol>
+<h3>Clearance or tolerance?</h3>
+<p><b>Mortise clearance</b> changes the mortise itself, to suit the fit of the hardware. <b>Print tolerance</b> only corrects your printer, so the template comes off the bed at the size drawn.</p>
+<p><small>Choosing “Choose…” in the category menu brings this page back.</small></p>
 </div>
 <div id="steps" hidden><button type="button" data-step="shallow">1 · Shallow pocket</button><button type="button" data-step="deep">2 · Deep pocket</button></div>
 <svg id="finish" role="img" aria-label="Finished mortise"></svg><button type="button" id="lipfix" hidden></button>
+<div id="auditbox"><div id="audit" role="status" hidden></div>
+<p class="links"><button type="button" id="pdf" disabled>Download PDF check sheet</button><button type="button" id="simwhat">What is the virtual cut test?</button><button type="button" id="calopen">Calibrate your printer</button></p></div>
 <svg id="drawing" role="img" aria-label="Dimensioned top view"></svg><svg id="section" role="img" aria-label="Section view"></svg>
-<div class="howto">
+<div class="howto" data-wiki="hi" hidden>
+<h2>Hinge mortises</h2>
+<h3>Butt hinges</h3>
+<ul>
+<li><b>Size and corners:</b> match the hinge leaf. Common radius corners are 5/8″ and 1/4″; pick Square if you’ll chop the corners with a chisel.</li>
+<li><b>Backset:</b> the meat left between the leaf and the stop-side face of the door. Blank gives 1/4″, and the jamb automatically gets 1/16″ more from the stop so the door doesn’t bind. UK sizes ask for the leaf recess width instead.</li>
+<li><b>Door and jamb from one template:</b> the step under the template registers against the jamb stop. Enter the stop height, or 0 if you’re only mortising doors.</li>
+<li><b>Story backer (required):</b> the mortise runs out through the door face, so stand a 3/4″ strip between that face and the fence. The bit passes into the backer and leaves a clean open mortise.</li>
+<li><b>Zero clearance:</b> the backer sits tight to the door face, so your first pass cuts its own notch in it. That notch fits the cut exactly and holds the fibres at the edge of the mortise, like a zero-clearance insert on a table saw, so the door face doesn’t blow out. Keep the template fixed to the backer so the two stay registered. Change the template or the depth of cut and you want fresh stock behind the cut.</li>
+<li><b>Story pole:</b> screw a template at each hinge position along one long backer and the spacing carries from door to jamb without remeasuring. Allow your head gap at the top.</li>
+<li><b>Depth:</b> one leaf thickness, plus the template thickness on the plunge stop.</li>
+</ul>
+<h3>Hidden hinges</h3>
+<ul>
+<li>These take two cuts from two templates: the <b>shallow</b> flange pocket first, then the <b>deep</b> body pocket. Both use the same screw holes, so leave the screw holes in place between them.</li>
+<li>The route depth for each step is listed with the print size. Confirm every figure against the data sheet for your hinge.</li>
+<li><b>Backset</b> runs from the door or jamb face to the near side of the mortise.</li>
+<li>If the deep pocket is beyond your bit, rout what it reaches to set the walls, then drill out and pare the rest.</li>
+<li>The story backer is optional here. Tick it to hang templates on a story pole.</li>
+</ul>
+<p class="guidelink">Full guide with size tables: <a href="guides/butt-hinge-router-template.html" target="_blank" rel="noopener">butt hinges</a>, <a href="guides/hidden-hinge-router-template.html" target="_blank" rel="noopener">hidden hinges</a></p>
+<p><small>Printing, layout and router technique are covered in <button type="button" class="tostart">Get started</button>.</small></p>
+</div>
+<div class="howto" data-wiki="de" hidden>
+<h2>Door edge mortises</h2>
+<ul>
+<li><b>Faceplates</b> (latch and deadbolt): the template centres on the door thickness. Bore and cross-bore first or after, then rout the plate to its own thickness.</li>
+<li><b>Edge pulls</b> and <b>pocket door locks:</b> pick the plate size and measure the actual door, not its nominal thickness.</li>
+<li><b>Mortise locks:</b> two cuts from two templates, faceplate first and then the case. Every figure is yours to change. A deep case is usually roughed with a drill and cleaned up with a chisel.</li>
+<li><b>Edge bevel:</b> leaning the fence keeps the mortise square to a bevelled edge. Positive puts the fence on the high side, negative on the low side, 0 for a square edge. Check yours with a bevel gauge.</li>
+<li><b>Holding it:</b> these templates have no screw holes, so nothing marks the door face. Clamp the fence to the door and check it’s still seated after the first pass.</li>
+<li><b>Layout:</b> square the hardware centre line across the edge and split it with the V notches.</li>
+</ul>
+<p class="guidelink">Full guide with size tables: <a href="guides/door-edge-mortise-template.html" target="_blank" rel="noopener">door edge mortises</a></p>
+<p><small>Printing, layout and router technique are covered in <button type="button" class="tostart">Get started</button>.</small></p>
+</div>
+<div class="howto" data-wiki="st" hidden>
+<h2>Jamb strikes</h2>
+<ul>
+<li><b>Backset:</b> jamb edge on the door-face side to the centre of the strike screws. Blank is half the door thickness, so check it against where your latch actually lands.</li>
+<li><b>T-strike:</b> enter body width, height and lip height. A round bit can’t cut the inside-out corners at the lip; the app offers to narrow the lip so you can chisel it to the line.</li>
+<li><b>Full lip:</b> enter height and depth, measured from the jamb edge to the back of the plate.</li>
+<li><b>Open strikes</b> (T-strike, full lip, UK/EU latch) run out past the jamb edge. Put the 3/4″ story backer between the jamb edge and the fence.</li>
+<li><b>Zero clearance:</b> the backer sits tight to the jamb edge, so your first pass cuts its own notch in it. That notch fits the cut exactly and holds the fibres at the edge of the mortise, like a zero-clearance insert on a table saw, so the jamb edge doesn’t blow out. Keep the template fixed to the backer so the two stay registered. Change the template or the depth of cut and you want fresh stock behind the cut.</li>
+<li><b>Deadbolt:</b> a closed mortise. The bolt hole is bored separately.</li>
+<li><b>Pocket door strikes</b> go on a split jamb. With a stop height entered, a step sits over each side and locates the template without a fence. Enter 0 for a flat jamb.</li>
+<li><b>Stop height:</b> measure the stop on the jamb you’re working on; 0 if there isn’t one.</li>
+</ul>
+<p class="guidelink">Full guide with size tables: <a href="guides/strike-plate-router-template.html" target="_blank" rel="noopener">jamb strikes</a></p>
+<p><small>Printing, layout and router technique are covered in <button type="button" class="tostart">Get started</button>.</small></p>
+</div>
+<div class="howto" data-wiki="fp" hidden>
+<h2>Flush pulls on the door face</h2>
+<ul>
+<li><b>Size:</b> choose a plate or enter its width and length. Corners can be square, 1/4″ or full round.</li>
+<li><b>Backset:</b> door edge to the centre of the pull. Set it so your fingers clear the jamb or pocket when the door is closed.</li>
+<li><b>Holding it:</b> the fence rides the door edge and can be screwed there; the slots across the top take clamps. Put screws where the holes won’t show, or clamp only.</li>
+<li><b>Depth:</b> the depth of the pull cup or plate, plus the template thickness. On a veneered or hollow door, check what’s behind the face before you plunge.</li>
+<li>Score the veneer around your layout or lay tape to keep the top fibres from lifting, and test on scrap of the same skin.</li>
+</ul>
+<p class="guidelink">Full guide with size tables: <a href="guides/flush-pull-router-template.html" target="_blank" rel="noopener">flush pulls</a></p>
+<p><small>Printing, layout and router technique are covered in <button type="button" class="tostart">Get started</button>.</small></p>
+</div>
+<div class="howto" data-wiki="cu" hidden>
 <h2>How to make a door mortise router template</h2>
 <ol>
 <li><b>Measure/Enter</b> your hardware: mortise width, length and corner radius.</li>
@@ -95,7 +213,14 @@ try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(match
 <li><b>Position</b> it using the V marks against a centre line marked on tape, then fasten or clamp it securely.</li>
 <li><b>Test on scrap</b> before cutting your door or jamb.</li>
 </ol>
-<p><b>Advanced:</b> fence bevel, clamp slots, individual corner radii, jamb stop step and a locked template length for reusing screw holes.</p>
+<p><b>Advanced:</b> mortise clearance (for hardware you measured yourself), fence bevel, clamp slots, individual corner radii, jamb stop step and a locked template length for reusing screw holes.</p>
+</div>
+<div class="fineprint">
+<p>Guides: <a href="guides/">how to make a router template</a>, <a href="guides/butt-hinge-router-template.html">butt hinges</a>, <a href="guides/hidden-hinge-router-template.html">hidden hinges</a>, <a href="guides/door-edge-mortise-template.html">door edge</a>, <a href="guides/strike-plate-router-template.html">strikes</a>, <a href="guides/flush-pull-router-template.html">flush pulls</a>.</p>
+<p>No warranty. You are responsible for following your router’s safety instructions, and for any injury or damage.</p>
+<p>Free for your own use, including paid jobs. Selling templates, prints or STL files needs written permission.</p>
+<p>Built with OpenSCAD 2025.01.19 (GPL, <a href="vendor/OPENSCAD-COPYING.txt">license</a>, <a href="vendor/SOURCE.md">source</a>). This app’s code is free and source-available (<a href="LICENSE.md">PolyForm Shield</a>).</p>
+<p>This site uses Google Analytics, which sets cookies, to count visits and downloads. If a template cannot be generated or fails its check, the error and design link are sent to us (<a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">how Google uses Analytics data</a>).</p>
 </div>
 <details id="terms"><summary>Terms of use (version 1, 28 December 2026)</summary>
 <ol>
@@ -108,7 +233,8 @@ try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(match
 <li>The code is licensed separately: this app under PolyForm Shield, OpenSCAD under the GPL.</li>
 <li>If these terms change, you will be asked to accept them again before downloading.</li>
 </ol></details></section>
-<section style="position:relative"><div id="bedwarn" role="alert" hidden></div><div id="view"></div></section>
+<section style="position:relative"><div id="bedwarn" role="alert" hidden></div><div id="view"></div>
+<div id="sample" hidden><span>SAMPLE</span><p class="coach">A two-step hidden hinge template. Drag to turn it, scroll to zoom.</p></div></section>
 </main>
 <dialog id="agree" aria-labelledby="agreetitle">
 <h2 id="agreetitle">Before you download</h2>
@@ -119,6 +245,33 @@ try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(match
 </ul>
 <label class="tick"><input type="checkbox" id="agreebox"> <span>I agree to the <a href="#terms" id="termslink">terms of use</a></span></label>
 <p><button type="button" id="agreego" disabled>Download</button> <button type="button" id="agreeno">Cancel</button></p>
+</dialog>
+<dialog id="simhelp" aria-labelledby="simtitle">
+<h2 id="simtitle">The virtual cut test</h2>
+<p>Before you print, the app rehearses the cut. It takes the STL file you would download, runs your guide bushing and router bit around the inside of the window on the computer, and works out the mortise they would leave.</p>
+<p>That result is compared with the drawing. The drawing and the 3D model are calculated separately, so a mistake in either one shows up as a difference. It also checks the fence and stop step positions, and that two-step templates share the same screw holes.</p>
+<p><b>A pass does not prove:</b></p>
+<ul>
+<li>that the sizes match your hardware,</li>
+<li>that your printer made the template accurately,</li>
+<li>that the router is set up and used correctly.</li>
+</ul>
+<p>Measure your hardware and the print, and test on scrap.</p>
+<form method="dialog"><button id="simclose">Close</button></form>
+</dialog>
+<dialog id="cal" aria-labelledby="caltitle">
+<h2 id="caltitle">Printer calibration</h2>
+<p>Print this design, then measure the inside of the window with good calipers. The letters match the PDF check sheet.</p>
+<p id="caldesign"></p>
+<label>Print tolerance it was made with<input type="number" step="any" id="calwas"></label>
+<div id="calrows"></div>
+<p id="calresult" role="status"></p>
+<div id="calsave" hidden>
+<p class="calbuttons"><button type="button" id="caluse"></button><button type="button" id="callink">Use it and copy link</button></p>
+<p><small>The link stores this setting. Results differ between filaments and printers, so bookmark one link for each and name it, for example “PETG, P1S”.</small></p>
+<p id="calnote" role="status"></p>
+</div>
+<form method="dialog"><button id="calclose">Close</button></form>
 </dialog>
 <script type="module" src="app.js"></script>
 </body></html>

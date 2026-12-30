@@ -47,6 +47,8 @@ with sync_playwright() as pw:
         g = ctx.new_page()
         g.on('pageerror', lambda e: errors.append(str(e)))
         g.goto(URL + hash)
+        if not hash:
+            g.select_option('#cat', 'hi')
         return g
 
     # typed zeros
@@ -65,6 +67,21 @@ with sync_playwright() as pw:
         expect(f'typed 0 {field} is refused', 'must be above 0' in text(g, '#msg') and g.is_disabled('#gen'), text(g, '#msg'))
         g.fill(f'[name=q_{field}]', '')
         expect(f'cleared {field} uses the preset', not text(g, '#msg'), text(g, '#msg'))
+
+    # the landing page: everything but the category menu is out of reach until one is picked
+    g = context().new_page()
+    g.on('pageerror', lambda e: errors.append(str(e)))
+    g.goto(URL)
+    g.wait_for_function("!document.getElementById('dl').disabled", timeout=180000)
+    expect('first visit: get started, sample, sidebar locked', g.is_visible('#start') and g.is_visible('#sample') and g.input_value('#cat') == ''
+           and g.evaluate("document.getElementById('form').inert && document.querySelector('.actions').inert") and not g.is_visible('#drawing'))
+    g.select_option('#cat', 'de')
+    expect('picking a category unlocks and shows its wiki', not g.is_visible('#start') and not g.is_visible('#sample') and g.is_visible('[data-wiki=de]')
+           and not g.is_visible('[data-wiki=hi]') and not g.evaluate("document.getElementById('form').inert"))
+    g.click('#advsum')
+    expect('clearance leads Advanced', g.eval_on_selector('#adv input', 'e => e.name') == 'clearance')
+    g.click('[data-wiki=de] .tostart'); g.wait_for_selector('#start', state='visible')
+    expect('Get started link returns to the landing page', '#' not in g.url)
 
     # print tolerance changes the model, not the drawings
     ctx = context()
@@ -101,7 +118,7 @@ with sync_playwright() as pw:
     # terms pop-up, shop settings, links
     ctx = context()
     g = page(ctx)
-    checked(g)
+    generate(g)
     g.click('#dl')
     expect('first download asks to accept terms', g.is_visible('#agree') and g.is_disabled('#agreego'))
     g.click('#agreeno')
@@ -113,7 +130,7 @@ with sync_playwright() as pw:
     expect('asked only once', not g.is_visible('#agree'))
     expect('acceptance is not in the share link', 'terms' not in g.url and 'agree' not in g.url)
     g.evaluate("localStorage.setItem('dhd-terms','0')")
-    g.reload(); g.goto(URL); checked(g); g.click('#dl')
+    g.reload(); g.goto(URL); g.select_option('#cat', 'hi'); generate(g); g.click('#dl')
     expect('a new terms version asks again', g.is_visible('#agree'))
     g.click('#agreeno')
     shared = g.url.split('#', 1)[1]
@@ -129,7 +146,7 @@ with sync_playwright() as pw:
     ctx = context()
     ctx.add_init_script("localStorage.setItem('dhd-terms','1')")
     g = page(ctx)
-    checked(g)
+    generate(g)
     before = g.url
     with g.expect_download() as d:
         g.click('#pdf')

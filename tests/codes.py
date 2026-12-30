@@ -44,15 +44,11 @@ with sync_playwright() as pw:
     stock = g.evaluate("""async () => {
         const s = await import('./share.js'), pre = await import('./presets.js');
         const out = {};
-        for (const sel of s.PRESETS) {
-            const q = { ...pre.START, ...sel };
-            if (sel.plate) q.type = pre.PLATES[sel.plate].type;
-            const p = { ...s.VERSIONS[1] };
-            if (q.cat !== 'cu') pre.apply(q, p);
-            const code = s.encode(p, 1, q);
+        s.PRESETS.forEach((sel, i) => {
+            const code = s.stockCode(i);
             out[code] = { preset: Object.values(sel).join('.'), ...s.decode(code) };
-        }
-        const listed = (key, value) => s.PRESETS.some(x => x[key] === value);
+        });
+        const listed = (key, value) => s.PRESETS.some(x => x && x[key] === value);
         const missing = [['size', pre.SIZES], ['hmodel', pre.HINGES], ['plate', pre.PLATES], ['strike', pre.STRIKES], ['pull', pre.PULLS]]
             .flatMap(([key, table]) => Object.keys(table).filter(v => !listed(key, v)).map(v => key + ':' + v));
         return { out, missing };
@@ -62,7 +58,8 @@ with sync_playwright() as pw:
     for code, row in codes.items():
         check(not row['warning'], f'{row["preset"]} {code} {row["warning"]}')
     if sys.argv[1:] == ['record']:
-        PIN.write_text(json.dumps(codes, indent=1, sort_keys=True) + '\n')
+        old = json.loads(PIN.read_text()) if PIN.exists() else {}
+        PIN.write_text(json.dumps({**codes, **old}, indent=1, sort_keys=True) + '\n')  # recorded codes are kept
         print('recorded', len(codes), 'codes')
     else:
         for code, row in json.loads(PIN.read_text()).items():
@@ -120,7 +117,7 @@ with sync_playwright() as pw:
     link_edited = g.url.split('#', 1)[1]
 
     # 3. damaged codes are refused, and old long links still open
-    code = next(iter(codes))[1:]
+    code = next(c for c in codes if len(c) == 4)[1:]
     wrong = code[:-1] + ('0' if code[-1] != '0' else '1')
     long = link_edited
     cut = [long[:n] for n in range(1, len(long))]  # a link cut off anywhere

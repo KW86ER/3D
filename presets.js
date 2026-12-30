@@ -1,4 +1,6 @@
-// Butt hinge data (mm). Add sizes here; no other code needs to change.
+import { DATA } from './presets-data.js';
+
+// Butt hinge data (mm). New sizes go in through the preset editor (presets-data.js).
 export const SIZES = {
   na35: { group: 'North America', name: '3-1/2"', length: 88.9 },
   na4: { group: 'North America', name: '4"', length: 101.6 },
@@ -206,6 +208,25 @@ export const PULLS = {
   e3: { group: 'UK / Europe', name: '50 × 150 mm', width: 50, length: 150 }
 };
 
+// Presets added with the editor. A replaced preset stays here so its links still open, but leaves the menu.
+for (const [name, table] of Object.entries({ sizes: SIZES, hinges: HINGES, plates: PLATES, strikes: STRIKES, pulls: PULLS })) {
+  const rows = { ...table, ...DATA[name] },
+    after = Object.fromEntries(Object.entries(DATA.replaced[name] || {})), // old key -> its replacement
+    moved = new Set(Object.values(after)),
+    place = key => {
+      table[key] = rows[key];
+      if (after[key]) place(after[key]); // a replacement sits where the old one was
+    };
+  Object.keys(table).forEach(key => delete table[key]);
+  Object.keys(rows).filter(key => !moved.has(key)).forEach(place);
+}
+export const shown = (name, key, selected) => key === selected || !DATA.replaced[name]?.[key];
+// the preset that has taken this one's place (itself if none)
+export const current = (name, key) => {
+  for (let i = 0; i < 99 && DATA.replaced[name]?.[key]; i++) key = DATA.replaced[name][key];
+  return key;
+};
+
 // Turn the quick answers into template settings
 // backset of a hidden hinge: yours, else the hinge's, else centred in the door
 export const setback = (q, p) => {
@@ -345,7 +366,7 @@ export function apply(q, p) {
     return;
   }
   const s = SIZES[q.size],
-    uk = q.size.startsWith('uk'),
+    uk = !!s.recess,
     rule = uk ? RULES.uk : RULES.na;
   const width = uk ? q.recess : q.door - (q.back || rule.backset);
   const min = p.bit_diameter / 2,

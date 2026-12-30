@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Preset editor</title>
+<style>
+  body{margin:0;font:14px/1.45 system-ui,sans-serif;display:grid;grid-template-columns:340px 1fr;height:100vh}
+  form{padding:14px;overflow:auto;border-right:1px solid #ccc}
+  h1{font-size:18px;margin:0 0 10px}
+  label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0}
+  input,select{font:inherit;width:165px;padding:3px}
+  input[type=checkbox],input[type=radio]{width:auto}
+  label.mode{justify-content:flex-start}
+  button{font:600 14px system-ui,sans-serif;width:100%;padding:8px;margin-top:8px;cursor:pointer}
+  button:disabled{cursor:default}
+  fieldset{border:1px solid #ccc;margin:10px 0;padding:4px 10px}
+  small{display:block;color:#555}
+  #status{white-space:pre-wrap;margin-top:10px}
+  .bad{color:#a11}.ok{color:#176b2c}
+  #view{width:100%;height:100%;border:0}
+</style>
+<form id="f" onsubmit="return false">
+  <h1>Preset editor</h1>
+  <label>Hardware<select id="table">
+    <option value="sizes">Butt hinge</option>
+    <option value="hinges">Hidden hinge</option>
+    <option value="plates">Door edge plate</option>
+    <option value="strikes">Jamb strike</option>
+    <option value="pulls">Flush pull</option>
+  </select></label>
+  <label>Start from<select id="from"></select></label>
+  <fieldset><legend>New preset (mm)</legend><div id="fields"></div></fieldset>
+  <label class="mode"><input type="radio" name="mode" value="add" checked> Add it beside the one I started from</label>
+  <label class="mode"><input type="radio" name="mode" value="replace"> Replace it in the menu</label>
+  <small>A replaced preset still opens from links already saved.</small>
+  <button type="button" id="preview">1 · Preview and check</button>
+  <button type="button" id="save" disabled>2 · Save</button>
+  <button type="button" id="undo" disabled>Undo last save</button>
+  <div id="status"></div>
+  <small id="slots"></small>
+</form>
+<iframe id="view" title="The app with your new preset"></iframe>
+<iframe id="probe" hidden></iframe>
+<script type="module" src="editor.js"></script>
+</html>

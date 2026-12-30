@@ -11,6 +11,7 @@
 // The end marker is what makes a cut-off code detectable. A version bit of 1 is reserved for a new format.
 // The long form (#v=1&w=28&...) is no longer written but still opens.
 import { START, SIZES, PULLS, PLATES, BEVEL, STRIKES, PRINTERS, apply, isLock, isTwoStep } from './presets.js';
+import { DATA } from './presets-data.js';
 
 export const LATEST = 1;
 
@@ -158,6 +159,9 @@ export const PRESETS = [
   ...['n1', 'n2', 'n3', 'n4', 's1', 's2', 'e1', 'e2', 'e3', 'custom'].map(pull => ({ cat: 'fp', pull })),
   { cat: 'cu' }
 ];
+// Presets from the editor are numbered from 48, so built-in ones can still be added without moving them.
+export const FIRST_ADDED = 48;
+DATA.codes.forEach((sel, i) => (PRESETS[FIRST_ADDED + i] = sel));
 // Append only. Template settings are written as p.name, quick answers as their own name.
 const FIELD_IDS = [
   ...['door', 'corner', 'back', 'recess', 'stop', 'bevel', 'ta', 'tb', 'td', 'sb', 'lb', 'depth', 'pw', 'ph', 'pb'],
@@ -185,7 +189,7 @@ const unused = (name, q) =>
   !(ONLY[q.cat] || []).includes(name) &&
   !(isTwoStep(q) && ONLY.two.includes(name));
 
-const presetOf = q => PRESETS.findIndex(s => Object.entries(s).every(([k, v]) => q[k] === v));
+const presetOf = q => PRESETS.findIndex(s => s && Object.entries(s).every(([k, v]) => q[k] === v));
 
 // the quick answers as the form has them right after choosing this preset
 function stock(sel) {
@@ -212,6 +216,12 @@ function settings(q, own) {
     Object.assign(p, { width: 0, height: 0, inside_radius: START.corner, dados: false });
   }
   return Object.assign(p, own);
+}
+
+// the code of preset number id, exactly as choosing it from the menus gives it
+export function stockCode(id) {
+  const q = stock(PRESETS[id]);
+  return encode(settings(q, {}), 1, q);
 }
 
 // Crockford base32: no I, L, O or U, so a code can be read off a jig

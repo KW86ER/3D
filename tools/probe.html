@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<script type="module">
+  // Loaded in a hidden frame, so the draft presets are read fresh. The editor reads window.probe.
+  import { decode, stockCode, FIRST_ADDED } from '../share.js';
+  import { DATA } from '../presets-data.js';
+  import { SIZES, HINGES, PLATES, STRIKES, PULLS } from '../presets.js';
+
+  // the code and meaning of a preset number, the same way tests/codes.py works them out
+  const pin = (sel, i) => {
+    const code = stockCode(FIRST_ADDED + i);
+    return [code, { preset: Object.values(sel).join('.'), ...decode(code) }];
+  };
+  window.probe = { tables: { sizes: SIZES, hinges: HINGES, plates: PLATES, strikes: STRIKES, pulls: PULLS }, pins: () => Object.fromEntries(DATA.codes.map(pin)) };
+</script>
