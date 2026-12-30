@@ -40,7 +40,9 @@ button{cursor:pointer;border-radius:4px;font:600 14px/1.4 system-ui,sans-serif}b
 #start h2{margin:4px 0;font-size:20px}#start li{margin:5px 0}.tostart{border:0;background:none;padding:0;color:var(--blue);text-decoration:underline;font:inherit}
 #sample{position:absolute;inset:14px;display:flex;flex-direction:column;justify-content:center;align-items:center;pointer-events:none;overflow:hidden}#sample span{font:800 clamp(48px,8vw,128px)/1 system-ui,sans-serif;letter-spacing:.12em;color:var(--ink);opacity:.2;transform:rotate(-28deg)}#sample .coach{position:absolute;bottom:8px;left:8px;right:8px;text-align:center}
 body.landing #side{background:color-mix(in srgb,var(--ink) 16%,var(--panel))}body.landing #side>label:first-child{background:var(--panel);outline:3px solid var(--blue);outline-offset:3px;border-radius:2px;font-weight:600}
-body.landing :is(#subrow,#form,#info,.actions){opacity:.3;filter:grayscale(1)}body.landing .actions{position:static;background:transparent}
+#info{position:absolute;left:-9999px;top:0;width:320px}/* off screen: the PDF check sheet reads it */
+#cutnote{text-align:center}#cutnote:empty{display:none}
+body.landing :is(#subrow,#form,.actions){opacity:.3;filter:grayscale(1)}body.landing .actions{position:static;background:transparent}
 body.landing :is(#steps,#finish,#lipfix,#auditbox,#drawing,#section,.howto,#bedwarn){display:none!important}
 .howto{margin-top:18px;border-top:1px solid var(--border)}.howto h2{font-size:16px}.howto li{margin:6px 0}
 #view{height:520px;background:radial-gradient(circle at 50% 40%,var(--view1),var(--view2))}
@@ -85,7 +87,7 @@ try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(match
 <p class="coach" id="coachcat" hidden>▲ <b>Start here.</b> Pick what you’re fitting and the rest of the panel opens up.</p>
 <label id="subrow" hidden>Type<select id="type"></select></label>
 <form id="form"></form>
-<p id="info"></p>
+<p id="info" aria-hidden="true"></p>
 <div class="actions"><hr><p id="warn" role="status"></p><label>Units<select id="units"><option value="1">mm</option><option value="25.4">inches</option></select></label><div id="shop"></div><p id="msg" role="alert"></p>
 <div class="row"><button id="gen">Generate STL</button><button id="dl" disabled>Download STL</button></div>
 <button type="button" id="failnote" hidden>Cut test failed. Don’t cut with this template. See why ›</button>
@@ -136,6 +138,7 @@ try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(match
 </div>
 <div id="steps" hidden><button type="button" data-step="shallow">1 · Shallow pocket</button><button type="button" data-step="deep">2 · Deep pocket</button></div>
 <svg id="finish" role="img" aria-label="Finished mortise"></svg><button type="button" id="lipfix" hidden></button>
+<p id="cutnote"></p>
 <div id="auditbox"><div id="audit" role="status" hidden></div>
 <p class="links"><button type="button" id="pdf" disabled>Download PDF check sheet</button><button type="button" id="simwhat">What is the virtual cut test?</button><button type="button" id="calopen">Calibrate your printer</button></p></div>
 <svg id="drawing" role="img" aria-label="Dimensioned top view"></svg><svg id="section" role="img" aria-label="Section view"></svg>

@@ -1067,6 +1067,13 @@ function draw(model) {
     ${d.open || p.double_stop ? '' : `<b>Mortise to fence:</b> ${show(p.back_set - p.width / 2)} ${u}${p.back_set - p.width / 2 < 3.99 ? ' <span style="color:#a11">(under 4 mm: fragile)</span>' : ''}<br>`}
     ${d.rabbet ? `<b>Stop overhang:</b> ${show(p.ledge_width)} ${u}, ${show(p.template_thick - d.depth)} thick<br>` : ''}
     ${printSize(...printed, u)}${isHidden() ? routeNote(u) : ''}`;
+  // on screen: only what the drawings don't show
+  const thin = !d.blank && !d.open && !p.double_stop && p.back_set - p.width / 2 < 3.99;
+  $('cutnote').innerHTML = d.blank
+    ? '<b>Blank template:</b> no window yet. Enter a mortise width and length to cut one.'
+    : [thin ? `<b style="color:#a11">Under 4 mm from mortise to fence: fragile.</b>` : '', isHidden() ? routeNote(u).replace(/^<br>/, '') : '']
+        .filter(Boolean)
+        .join('<br>');
 }
 
 function update() {
@@ -1113,6 +1120,7 @@ function update() {
     $('section').innerHTML = '';
     $('drawing').innerHTML = '';
     $('info').textContent = '';
+    $('cutnote').textContent = '';
   }
   if (isHidden()) {
     const h = pockets(q);
